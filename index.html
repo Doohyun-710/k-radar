@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>K-RADAR v8.1 3D Globe 실시간 항공 관제</title>
+  <title>K-RADAR v8.2 3D Globe 실시간 항공 관제</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <style>
@@ -14,7 +14,6 @@
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
     }
 
-    /* 우주 배경 별자리 캔버스 + 투명 WebGL 지구본 컨테이너 */
     #starfield {
       position: fixed; inset: 0; width: 100%; height: 100%;
       z-index: 0; pointer-events: none;
@@ -25,43 +24,44 @@
       background: transparent; z-index: 1;
     }
 
-    /* 지구본 반대편(수평선 뒤)으로 넘어간 HTML 마커 자동 은폐 */
     .maplibregl-marker-covered,
     .maplibregl-marker-occluded {
       opacity: 0 !important;
       pointer-events: none !important;
     }
 
-    /* 상단 관제 툴바 */
+    /* 상단 관제 툴바 (가독성 확대) */
     .topbar {
       position: fixed; top: 10px; left: 10px; right: 10px; z-index: 1000;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-      background: rgba(11, 18, 34, 0.90); backdrop-filter: blur(12px);
-      border: 1px solid rgba(71, 85, 105, 0.75);
-      padding: 8px 12px; border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      background: rgba(11, 18, 34, 0.92); backdrop-filter: blur(12px);
+      border: 1px solid rgba(71, 85, 105, 0.8);
+      padding: 9px 13px; border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,0.65);
     }
-    .brand-box { display: flex; align-items: center; gap: 7px; padding-right: 10px; border-right: 1px solid #334155; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .brand-box { display: flex; align-items: center; gap: 8px; padding-right: 11px; border-right: 1px solid #334155; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; transition: transform 0.2s; }
     .dot-amber { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
-    .dot-green { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .dot-green { background: #34d399; box-shadow: 0 0 9px #34d399; }
     .dot-red { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
-    .brand-title { font-weight: 800; font-size: 14px; color: #38bdf8; letter-spacing: 0.4px; }
-    .count-badge { font-size: 12px; background: #1e293b; color: #e2e8f0; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-weight: 700; }
+    .dot-pulse { transform: scale(1.32); }
+    .brand-title { font-weight: 800; font-size: 15px; color: #38bdf8; letter-spacing: 0.4px; }
+    .count-badge { font-size: 13px; background: #1e293b; color: #f8fafc; padding: 3px 9px; border-radius: 6px; font-family: monospace; font-weight: 800; }
 
     select, input[type="text"], button, .chk-label {
       background: #1e293b; color: #f1f5f9; border: 1px solid #475569;
-      font-size: 12px; border-radius: 8px; padding: 6px 9px; outline: none;
+      font-size: 13px; border-radius: 8px; padding: 6px 10px; outline: none;
     }
     select:focus, input[type="text"]:focus { border-color: #38bdf8; }
     button { cursor: pointer; transition: all 0.15s; }
     button:hover { background: #334155; }
     .chk-label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
-    .chk-smooth { border-color: #0ea5e9; background: rgba(12, 74, 110, 0.45); color: #e0f2fe; }
-    .btn-apron { background: rgba(6, 78, 59, 0.88); border-color: #10b981; color: #a7f3d0; font-weight: 600; }
+    .select-motion { border-color: #0ea5e9; background: rgba(12, 74, 110, 0.55); color: #e0f2fe; font-weight: 700; }
+    .select-size { border-color: #f59e0b; background: rgba(120, 53, 15, 0.45); color: #fef3c7; font-weight: 700; }
+    .btn-apron { background: rgba(6, 78, 59, 0.92); border-color: #10b981; color: #a7f3d0; font-weight: 700; }
     .btn-apron:hover { background: rgba(6, 95, 70, 1); }
-    .btn-globe { background: rgba(30, 58, 138, 0.88); border-color: #3b82f6; color: #dbeafe; font-weight: 700; }
+    .btn-globe { background: rgba(30, 58, 138, 0.9); border-color: #3b82f6; color: #dbeafe; font-weight: 700; }
     .btn-globe:hover { background: rgba(37, 99, 235, 0.95); }
-    .btn-airport { background: rgba(12, 74, 110, 0.85); border-color: #0284c7; color: #bae6fd; font-weight: 600; }
+    .btn-airport { background: rgba(12, 74, 110, 0.88); border-color: #0284c7; color: #bae6fd; font-weight: 700; }
     .btn-airport:hover { background: rgba(3, 105, 161, 0.95); }
     .btn-active { background: #0284c7 !important; border-color: #7dd3fc !important; color: #fff !important; }
     .select-map { background: rgba(49, 46, 129, 0.88); border-color: #6366f1; color: #e0e7ff; font-weight: 600; }
@@ -69,37 +69,37 @@
 
     /* 좌측 운항·게이트 현황 드로어 */
     .drawer {
-      position: fixed; top: 64px; left: 10px; bottom: 48px; width: 375px; max-width: calc(100vw - 20px);
-      z-index: 1000; background: rgba(11, 18, 34, 0.95); backdrop-filter: blur(12px);
+      position: fixed; top: 68px; left: 10px; bottom: 52px; width: 415px; max-width: calc(100vw - 20px);
+      z-index: 1000; background: rgba(11, 18, 34, 0.96); backdrop-filter: blur(12px);
       border: 1px solid #334155; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
-      box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+      box-shadow: 0 15px 32px rgba(0,0,0,0.65);
     }
     .hidden { display: none !important; }
-    .drawer-head { padding: 10px 12px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .drawer-head { padding: 12px 14px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
     .tabs { display: flex; background: #020617; border-bottom: 1px solid #1e293b; }
-    .tab-btn { flex: 1; background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 4px; color: #94a3b8; font-size: 12px; }
-    .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; font-weight: 700; }
-    .drawer-list { flex: 1; overflow-y: auto; font-size: 12px; }
-    .apron-row { padding: 9px 12px; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .tab-btn { flex: 1; background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 9px 4px; color: #94a3b8; font-size: 13px; }
+    .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; font-weight: 800; }
+    .drawer-list { flex: 1; overflow-y: auto; font-size: 13px; }
+    .apron-row { padding: 10px 14px; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .apron-row:hover { background: #1e293b; }
 
     /* 우측 항공기 상세 카드 */
     .detail-card {
-      position: fixed; top: 64px; right: 10px; width: 305px; z-index: 1000;
-      background: rgba(11, 18, 34, 0.95); backdrop-filter: blur(12px);
-      border: 1px solid #334155; border-radius: 12px; padding: 14px;
-      box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+      position: fixed; top: 68px; right: 10px; width: 325px; z-index: 1000;
+      background: rgba(11, 18, 34, 0.96); backdrop-filter: blur(12px);
+      border: 1px solid #334155; border-radius: 12px; padding: 15px;
+      box-shadow: 0 15px 32px rgba(0,0,0,0.65);
     }
     .route-banner {
       display: flex; align-items: center; justify-content: space-between;
       background: #020617; border: 1px solid #1e293b; border-radius: 10px;
-      padding: 10px 14px; margin: 10px 0 8px;
+      padding: 11px 15px; margin: 11px 0 9px;
     }
-    .route-code { font-size: 20px; font-weight: 800; color: #f8fafc; font-family: monospace; }
-    .route-city { font-size: 10.5px; color: #94a3b8; margin-top: 2px; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #1e293b; padding: 9px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; }
+    .route-code { font-size: 22px; font-weight: 800; color: #f8fafc; font-family: monospace; }
+    .route-city { font-size: 12px; color: #94a3b8; margin-top: 2px; max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #1e293b; padding: 10px; border-radius: 8px; margin-bottom: 9px; font-size: 13px; }
     .btn-follow {
-      width: 100%; margin-bottom: 9px; padding: 7px 10px; font-weight: 700;
+      width: 100%; margin-bottom: 10px; padding: 8px 10px; font-weight: 700; font-size: 13px;
       background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; color: #7dd3fc;
       border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;
     }
@@ -107,61 +107,60 @@
       background: #0284c7; border-color: #bae6fd; color: #fff;
       box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
     }
-    .kv-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3.5px 0; border-bottom: 1px dashed rgba(51,65,85,0.45); }
+    .kv-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4.5px 0; border-bottom: 1px dashed rgba(51,65,85,0.45); }
     .muted { color: #94a3b8; }
 
     /* 하단 범례 및 상태바 */
     .bottombar {
       position: fixed; bottom: 10px; left: 10px; z-index: 1000;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-      background: rgba(11, 18, 34, 0.92); border: 1px solid #334155;
-      padding: 6px 12px; border-radius: 9px; font-size: 11px; color: #cbd5e1;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 11px;
+      background: rgba(11, 18, 34, 0.93); border: 1px solid #334155;
+      padding: 7px 13px; border-radius: 9px; font-size: 12px; color: #cbd5e1;
     }
-    .legend-item { display: inline-flex; align-items: center; gap: 4px; }
-    .lg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .lg-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
-    /* 공항 핀 & 항공기 선택/호버 콜아웃 배지 */
+    /* 공항 핀 & 항공기 콜아웃 배지 확대 */
     .apt-pin {
       display: inline-flex; align-items: center; gap: 4px;
-      background: rgba(12, 74, 110, 0.93); color: #e0f2fe;
+      background: rgba(12, 74, 110, 0.94); color: #e0f2fe;
       border: 1.5px solid #38bdf8; border-radius: 999px;
-      padding: 2px 7px 2px 5px; font-size: 11px; font-weight: 800;
-      font-family: monospace; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.6);
+      padding: 3px 9px 3px 7px; font-size: 12.5px; font-weight: 800;
+      font-family: monospace; box-shadow: 0 2px 9px rgba(2, 132, 199, 0.65);
       cursor: pointer; white-space: nowrap; transition: transform 0.15s;
     }
     .apt-pin:hover { transform: scale(1.1); background: #0284c7; color: #fff; }
     .apt-pin.minor {
-      background: rgba(15, 23, 42, 0.88); border-color: #64748b; color: #cbd5e1;
-      font-size: 10px; padding: 1px 5px; box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+      background: rgba(15, 23, 42, 0.9); border-color: #64748b; color: #cbd5e1;
+      font-size: 11.5px; padding: 2px 7px;
     }
     .apt-pin.overseas {
-      background: rgba(30, 27, 75, 0.88); border-color: #818cf8; color: #e0e7ff;
-      font-size: 10px; padding: 1px 6px;
+      background: rgba(30, 27, 75, 0.9); border-color: #818cf8; color: #e0e7ff;
+      font-size: 11.5px; padding: 2px 7px;
     }
 
     .ac-callout {
       pointer-events: none;
-      transform: translateY(-20px);
-      background: rgba(2, 6, 23, 0.92); color: #fff;
-      border: 1.5px solid #38bdf8; border-radius: 5px;
-      padding: 2px 6px; font-size: 11px; font-weight: 800;
+      transform: translateY(-26px);
+      background: rgba(2, 6, 23, 0.94); color: #fff;
+      border: 1.5px solid #38bdf8; border-radius: 6px;
+      padding: 3px 8px; font-size: 13px; font-weight: 800;
       font-family: monospace; white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.75);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.8);
     }
     .ac-callout.selected {
       background: #0284c7; border-color: #bae6fd;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
     }
-    .ac-callout .sub { color: #fef08a; font-weight: 700; margin-left: 4px; }
+    .ac-callout .sub { color: #fef08a; font-weight: 700; margin-left: 5px; }
 
-    /* MapLibre 팝업 & 컨트롤 다크 테마 */
     .maplibregl-popup-content {
       background: rgba(15, 23, 42, 0.96) !important; color: #f1f5f9 !important;
       border: 1px solid #38bdf8; border-radius: 10px !important;
-      padding: 11px 13px !important; box-shadow: 0 12px 28px rgba(0,0,0,0.65) !important;
+      padding: 12px 14px !important; box-shadow: 0 12px 28px rgba(0,0,0,0.65) !important;
     }
     .maplibregl-popup-tip { border-top-color: #38bdf8 !important; border-bottom-color: #38bdf8 !important; }
-    .maplibregl-popup-close-button { color: #94a3b8 !important; font-size: 16px; right: 6px; top: 4px; }
+    .maplibregl-popup-close-button { color: #94a3b8 !important; font-size: 17px; right: 6px; top: 4px; }
     .maplibregl-ctrl-group { background: rgba(15, 23, 42, 0.92) !important; border: 1px solid #334155 !important; }
     .maplibregl-ctrl-group button { background-color: transparent !important; filter: invert(0.92); }
     .maplibregl-ctrl-attrib {
@@ -172,10 +171,7 @@
 </head>
 <body>
 
-  <!-- 우주 별 배경 -->
   <canvas id="starfield"></canvas>
-
-  <!-- 3D 지구본 맵 -->
   <div id="map"></div>
 
   <!-- 상단 관제 툴바 -->
@@ -204,30 +200,37 @@
       <option value="DEP">출발편만 (DEP)</option>
     </select>
 
-    <label class="chk-label" title="활주로 및 유도로 지상 기체만 필터링">
+    <label class="chk-label" title="활주로·유도로 및 주기장 지상 기체만 필터링">
       <input id="filter-ground" type="checkbox" />
       <span>지상·활주로만</span>
     </label>
 
-    <label class="chk-label" title="트랜스폰더를 끈 게이트/주기장 대기 항공기를 터미널에 표시">
+    <label class="chk-label" title="트랜스폰더를 끈 터미널 게이트/주기장 대기 항공기를 표시">
       <input id="show-virtual-stands" type="checkbox" checked />
       <span>게이트 대기기체</span>
     </label>
 
-    <label class="chk-label chk-smooth" title="대지속도(GS)와 기수(Track) 기반으로 폴링 사이 항공기를 실시간 부드럽게 이동시킵니다">
-      <input id="smooth-motion" type="checkbox" checked />
-      <span>✨ 실시간기동</span>
-    </label>
+    <select id="motion-mode" class="select-motion" title="서버 호출은 10초 주기로 고정하고, 브라우저가 자체 계산으로 항공기를 이동시킵니다">
+      <option value="tick1s" selected>⏱ 1초마다 이동 (서버절약)</option>
+      <option value="smooth30">✨ 연속 이동 (30fps)</option>
+      <option value="off">⏸ 실시간 보간 끔</option>
+    </select>
+
+    <select id="size-mode" class="select-size" onchange="applySizePreset()" title="지도 위 항공기 아이콘과 편명 글자 크기">
+      <option value="large" selected>🔍 크기: 크게</option>
+      <option value="xlarge">🔍 크기: 특대</option>
+      <option value="normal">🔍 크기: 보통</option>
+    </select>
 
     <select id="label-mode" title="항공기 편명 라벨 표시 방식">
       <option value="auto">라벨: 자동(겹침방지)</option>
       <option value="all">라벨: 전체표시</option>
-      <option value="hover">라벨: 마우스오버</option>
+      <option value="hover">라벨: 마우스오버만</option>
     </select>
 
-    <input id="filter-search" type="text" placeholder="편명(KE85)·공항(JFK)·게이트" style="width: 148px;" />
+    <input id="filter-search" type="text" placeholder="편명(KE85)·공항·게이트" style="width: 155px;" />
 
-    <button class="btn-apron" onclick="toggleApronBoard()">운항·게이트 현황판</button>
+    <button id="btn-apron-toggle" class="btn-apron" onclick="toggleApronBoard()">📋 운항·게이트 현황판</button>
 
     <div class="right-group">
       <button class="btn-globe" onclick="flyToPreset('GLOBE')" title="우주에서 3D 지구본 전체 보기">🌏 지구본</button>
@@ -237,12 +240,12 @@
       <button class="btn-airport" onclick="flyToPreset('CJU')">제주</button>
       <button class="btn-airport" onclick="flyToPreset('PUS')">김해</button>
 
-      <button id="btn-tilt" onclick="toggleCameraTilt()" title="마우스 우클릭 드래그로도 자유롭게 3D 회전·기울기가 가능합니다">📐 3D 각도</button>
-      <button id="btn-proj" class="btn-active" onclick="toggleGlobeProjection()" title="3D 구체 지구본 / 2D 평면 지도 전환">🌐 3D지구</button>
+      <button id="btn-tilt" onclick="toggleCameraTilt()" title="마우스 우클릭 드래그로도 3D 회전·기울기 조절 가능">📐 3D 각도</button>
+      <button id="btn-proj" class="btn-active" onclick="toggleGlobeProjection()">🌐 3D지구</button>
 
       <select id="basemap-select" class="select-map" onchange="changeBasemap(this.value)">
         <option value="satHybrid">Google Earth 위성 3D</option>
-        <option value="darkVector">다크 3D 벡터 (3D터미널)</option>
+        <option value="darkVector">다크 3D 벡터 (터미널)</option>
         <option value="esriDark">다크 관제 심플 (Esri)</option>
         <option value="osmDay">주간 유도로 상세 (OSM)</option>
       </select>
@@ -255,10 +258,10 @@
   <div id="apron-board" class="drawer hidden">
     <div class="drawer-head">
       <div>
-        <div style="font-size:13px; font-weight:700; color:#34d399;">실시간 운항·게이트·주기장 현황 (IATA)</div>
-        <div id="apron-api-summary" style="font-size:11px; color:#94a3b8; margin-top:2px;">서버 연동중...</div>
+        <div style="font-size:15px; font-weight:800; color:#34d399;">실시간 운항·게이트·주기장 현황</div>
+        <div id="apron-api-summary" style="font-size:12px; color:#94a3b8; margin-top:3px;">서버 연동중...</div>
       </div>
-      <button onclick="toggleApronBoard()" style="padding:2px 7px;">✕</button>
+      <button onclick="toggleApronBoard()" style="padding:3px 9px; font-size:14px;">✕</button>
     </div>
     <div class="tabs">
       <button class="tab-btn active" data-tab="ALL" onclick="setApronTab('ALL')">전체</button>
@@ -267,9 +270,9 @@
       <button class="tab-btn" data-tab="CJU" onclick="setApronTab('CJU')">제주(CJU)</button>
       <button class="tab-btn" data-tab="PUS" onclick="setApronTab('PUS')">김해(PUS)</button>
     </div>
-    <div id="icn-hall-box" class="hidden" style="padding:8px 10px; background:#020617; border-bottom:1px solid #1e293b; font-size:11px;"></div>
+    <div id="icn-hall-box" class="hidden" style="padding:9px 12px; background:#020617; border-bottom:1px solid #1e293b; font-size:12px;"></div>
     <div id="apron-list" class="drawer-list">
-      <div style="padding:18px; text-align:center; color:#94a3b8;">데이터 수신 대기중...</div>
+      <div style="padding:22px; text-align:center; color:#94a3b8;">데이터 수신 대기중...</div>
     </div>
   </div>
 
@@ -277,13 +280,13 @@
   <div id="detail-panel" class="detail-card hidden">
     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
       <div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span id="d-flight" style="font-size:19px; font-weight:800; color:#38bdf8;">-</span>
-          <span id="d-intl-badge" style="font-size:10px; padding:1px 6px; border-radius:4px;">-</span>
+        <div style="display:flex; align-items:center; gap:7px;">
+          <span id="d-flight" style="font-size:22px; font-weight:800; color:#38bdf8;">-</span>
+          <span id="d-intl-badge" style="font-size:11px; padding:2px 7px; border-radius:4px; font-weight:700;">-</span>
         </div>
-        <div id="d-sub" style="font-size:11px; color:#94a3b8; margin-top:2px;">-</div>
+        <div id="d-sub" style="font-size:12.5px; color:#94a3b8; margin-top:3px;">-</div>
       </div>
-      <button onclick="closeDetail()" style="padding:2px 7px;">✕</button>
+      <button onclick="closeDetail()" style="padding:3px 9px; font-size:14px;">✕</button>
     </div>
 
     <div class="route-banner">
@@ -291,7 +294,7 @@
         <div id="d-origin" class="route-code">-</div>
         <div id="d-origin-name" class="route-city">출발지</div>
       </div>
-      <div style="color:#38bdf8; font-size:16px; font-weight:700;">✈ ───▸</div>
+      <div style="color:#38bdf8; font-size:17px; font-weight:800;">✈ ───▸</div>
       <div style="text-align:center;">
         <div id="d-dest" class="route-code">-</div>
         <div id="d-dest-name" class="route-city">도착지</div>
@@ -299,11 +302,11 @@
     </div>
 
     <div class="detail-grid">
-      <div><span class="muted" style="display:block; font-size:11px;">주기장 (Spot)</span><strong id="d-stand" style="color:#34d399; font-size:13px;">-</strong></div>
-      <div><span class="muted" style="display:block; font-size:11px;">터미널 / 게이트</span><strong id="d-gate" style="color:#fcd34d; font-size:13px;">-</strong></div>
+      <div><span class="muted" style="display:block; font-size:11.5px;">주기장 (Spot)</span><strong id="d-stand" style="color:#34d399; font-size:14.5px;">-</strong></div>
+      <div><span class="muted" style="display:block; font-size:11.5px;">터미널 / 게이트</span><strong id="d-gate" style="color:#fcd34d; font-size:14.5px;">-</strong></div>
     </div>
 
-    <button id="btn-follow-cam" class="btn-follow" onclick="toggleFollowCam()" title="카메라가 이동하는 항공기를 실시간으로 따라갑니다 (지도 드래그 시 자동 해제)">
+    <button id="btn-follow-cam" class="btn-follow" onclick="toggleFollowCam()">
       🎯 기체 시점 자동 추적
     </button>
 
@@ -321,30 +324,33 @@
 
   <!-- 하단 상태바 -->
   <div class="bottombar">
-    <span class="legend-item"><span class="lg-dot" style="background:#38bdf8;"></span>국내공항 도착(ARR)</span>
-    <span class="legend-item"><span class="lg-dot" style="background:#fbbf24;"></span>국내공항 출발(DEP)</span>
-    <span class="legend-item"><span class="lg-dot" style="background:#a78bfa;"></span>국제선/통과항로</span>
-    <span class="legend-item"><span class="lg-dot" style="background:#34d399;"></span>활주로·지상/게이트</span>
+    <span class="legend-item"><span class="lg-dot" style="background:#38bdf8;"></span>국내도착(ARR)</span>
+    <span class="legend-item"><span class="lg-dot" style="background:#fbbf24;"></span>국내출발(DEP)</span>
+    <span class="legend-item"><span class="lg-dot" style="background:#a78bfa;"></span>국제/통과</span>
+    <span class="legend-item"><span class="lg-dot" style="background:#34d399;"></span>지상·활주로·주기장</span>
     <span style="color:#475569;">|</span>
     <span id="route-coverage" style="font-family:monospace; color:#67e8f9;">노선확인 대기</span>
     <span style="color:#475569;">|</span>
     <span id="api-badges" style="font-family:monospace; color:#94a3b8;">Worker 연결중...</span>
+    <span style="color:#475569;">|</span>
+    <span style="color:#a7f3d0; font-weight:700;">1초 자체추적(서버 10초 주기)</span>
     <span style="color:#475569;">|</span>
     <span id="last-updated" style="color:#cbd5e1;">갱신 대기중</span>
   </div>
 
   <script>
     const WORKER_URL = 'https://k-radar-api.dh1004222.workers.dev';
-    const POLL_INTERVAL_MS = 7000;
-    const ANIM_FRAME_INTERVAL_MS = 33; // 약 30fps WebGL 실시간 보간 갱신
-    const MAX_TRAIL_POINTS = 50;
+    const POLL_INTERVAL_MS = 10000;      // 무료 서버 보호: 10초에 1회만 서버 조회
+    const ANIM_FRAME_INTERVAL_MS = 33;   // 30fps 연속 모드용
+    const MAX_TRAIL_POINTS = 55;
 
-    // 국내 15개 전 공항 + 전 세계 주요 직항 허브 공항 좌표
+    const STATION_HEADING = { ICN: 334, GMP: 322, PUS: 270, CJU: 340, CJJ: 240, TAE: 315 };
+
     const AIRPORTS_DB = {
-      ICN: { name: '인천국제공항', lat: 37.4602, lon: 126.4407, tier: 'hub', zoom: 13.3 },
-      GMP: { name: '김포국제공항', lat: 37.5583, lon: 126.7906, tier: 'hub', zoom: 14.2 },
-      CJU: { name: '제주국제공항', lat: 33.5113, lon: 126.4930, tier: 'hub', zoom: 14.2 },
-      PUS: { name: '김해국제공항', lat: 35.1796, lon: 128.9382, tier: 'hub', zoom: 14.2 },
+      ICN: { name: '인천국제공항', lat: 37.4602, lon: 126.4407, tier: 'hub', zoom: 13.4 },
+      GMP: { name: '김포국제공항', lat: 37.5583, lon: 126.7906, tier: 'hub', zoom: 14.1 },
+      CJU: { name: '제주국제공항', lat: 33.5113, lon: 126.4930, tier: 'hub', zoom: 14.1 },
+      PUS: { name: '김해국제공항', lat: 35.1796, lon: 128.9382, tier: 'hub', zoom: 14.1 },
       CJJ: { name: '청주국제공항', lat: 36.7166, lon: 127.4991, tier: 'kr',  zoom: 14 },
       TAE: { name: '대구국제공항', lat: 35.8941, lon: 128.6589, tier: 'kr',  zoom: 14 },
       KWJ: { name: '광주공항',     lat: 35.1264, lon: 126.8089, tier: 'kr',  zoom: 14 },
@@ -455,9 +461,6 @@
       { lat: 33.5050, lon: 126.4754, label: '07'  }, { lat: 33.5161, lon: 126.5082, label: '25'  },
     ];
 
-    // =====================================================================
-    // [우주 배경 별자리 렌더링]
-    // =====================================================================
     function drawStarfield() {
       const cvs = document.getElementById('starfield');
       const dpr = window.devicePixelRatio || 1;
@@ -470,11 +473,10 @@
 
       let seed = 20261230;
       const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-      const count = Math.min(360, Math.floor((w * h) / 4800));
+      const count = Math.min(340, Math.floor((w * h) / 5000));
       for (let i = 0; i < count; i++) {
-        const x = rand() * w;
-        const y = rand() * h;
-        const r = rand() < 0.85 ? (0.4 + rand() * 0.8) : (1.1 + rand() * 0.9);
+        const x = rand() * w, y = rand() * h;
+        const r = rand() < 0.85 ? (0.45 + rand() * 0.8) : (1.1 + rand() * 0.9);
         const alpha = 0.25 + rand() * 0.65;
         const tint = rand() < 0.3 ? '186, 230, 253' : (rand() < 0.15 ? '254, 240, 138' : '248, 250, 252');
         ctx.beginPath();
@@ -487,10 +489,9 @@
     window.addEventListener('resize', drawStarfield);
 
     // =====================================================================
-    // [MapLibre GL JS v5 3D 지구본 스타일 빌더]
+    // [MapLibre GL JS v5 3D 지구본 스타일 및 대형 스프라이트]
     // =====================================================================
     let isGlobeMode = true;
-    let currentBasemap = 'satHybrid';
     let overlayReady = false;
 
     const SKY_SPEC = {
@@ -504,9 +505,7 @@
     };
 
     function getMapStyleConfig(mode) {
-      if (mode === 'darkVector') {
-        return 'https://tiles.openfreemap.org/styles/dark';
-      }
+      if (mode === 'darkVector') return 'https://tiles.openfreemap.org/styles/dark';
 
       const sources = {};
       const layers = [];
@@ -515,47 +514,28 @@
         sources.esriSat = {
           type: 'raster',
           tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256,
-          maxzoom: 18,
-          attribution: '© Esri, Maxar, Earthstar Geographics',
+          tileSize: 256, maxzoom: 18,
+          attribution: '© Esri, Maxar',
         };
         sources.esriRef = {
           type: 'raster',
           tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256,
-          maxzoom: 18,
+          tileSize: 256, maxzoom: 18,
         };
         layers.push(
-          {
-            id: 'sat-imagery',
-            type: 'raster',
-            source: 'esriSat',
-            paint: {
-              'raster-brightness-max': 0.88,
-              'raster-contrast': 0.08,
-              'raster-saturation': -0.06,
-            },
-          },
-          {
-            id: 'sat-boundaries',
-            type: 'raster',
-            source: 'esriRef',
-            paint: { 'raster-opacity': 0.88 },
-          }
+          { id: 'sat-imagery', type: 'raster', source: 'esriSat', paint: { 'raster-brightness-max': 0.88, 'raster-contrast': 0.08 } },
+          { id: 'sat-boundaries', type: 'raster', source: 'esriRef', paint: { 'raster-opacity': 0.88 } }
         );
       } else if (mode === 'esriDark') {
         sources.darkBase = {
           type: 'raster',
           tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256,
-          maxzoom: 16,
-          attribution: '© Esri',
+          tileSize: 256, maxzoom: 16, attribution: '© Esri',
         };
         sources.darkRef = {
           type: 'raster',
           tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256,
-          maxzoom: 16,
+          tileSize: 256, maxzoom: 16,
         };
         layers.push(
           { id: 'esri-dark-base', type: 'raster', source: 'darkBase' },
@@ -565,9 +545,7 @@
         sources.osm = {
           type: 'raster',
           tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-          tileSize: 256,
-          maxzoom: 19,
-          attribution: '© OpenStreetMap contributors',
+          tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap',
         };
         layers.push({ id: 'osm-day', type: 'raster', source: 'osm' });
       }
@@ -585,8 +563,8 @@
     const map = new maplibregl.Map({
       container: 'map',
       style: getMapStyleConfig('satHybrid'),
-      center: [127.45, 35.6],
-      zoom: 5.3,
+      center: [127.45, 35.7],
+      zoom: 5.8,
       minZoom: 1.1,
       maxZoom: 18.5,
       pitch: 0,
@@ -598,13 +576,11 @@
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
-    // =====================================================================
-    // [고해상도 항공기 스프라이트 및 WebGL 레이어 구성]
-    // =====================================================================
-    const JET_SVG_PATH = 'M16 1.8 C17.1 1.8 17.8 3.2 17.8 5.2 L17.8 11.2 L29.2 17.8 L29.2 20.2 L17.8 16.8 L17.4 24.8 L22.2 28.2 L22.2 30.0 L16 28.3 L9.8 30.0 L9.8 28.2 L14.6 24.8 L14.2 16.8 L2.8 20.2 L2.8 17.8 L14.2 11.2 L14.2 5.2 C14.2 3.2 14.9 1.8 16 1.8 Z';
+    // 고해상도 88x88 제트기 스프라이트 (기존 대비 훨씬 크고 선명한 윤곽선)
+    const JET_SVG_PATH = 'M16 1.2 C17.3 1.2 18.1 2.8 18.1 5.0 L18.1 11.0 L30.2 17.8 L30.2 20.5 L18.1 17.0 L17.7 25.0 L22.8 28.4 L22.8 30.4 L16 28.6 L9.2 30.4 L9.2 28.4 L14.3 25.0 L13.9 17.0 L1.8 20.5 L1.8 17.8 L13.9 11.0 L13.9 5.0 C13.9 2.8 14.7 1.2 16 1.2 Z';
 
-    function buildJetSprite(fillColor, isSelected) {
-      const px = 64;
+    function buildJetSprite(fillColor, isSelected, isParkedStand = false) {
+      const px = 88;
       const cvs = document.createElement('canvas');
       cvs.width = px;
       cvs.height = px;
@@ -612,24 +588,37 @@
 
       if (isSelected) {
         ctx.beginPath();
-        ctx.arc(32, 32, 28, 0, Math.PI * 2);
+        ctx.arc(44, 44, 39, 0, Math.PI * 2);
         ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3.2;
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+        ctx.lineWidth = 4;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
         ctx.fill();
         ctx.stroke();
+      } else if (isParkedStand) {
+        ctx.beginPath();
+        ctx.arc(44, 44, 34, 0, Math.PI * 2);
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.fillStyle = 'rgba(6, 78, 59, 0.35)';
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
 
       ctx.save();
-      ctx.scale(2, 2);
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-      ctx.shadowBlur = 2.5;
+      const scale = isParkedStand ? 2.15 : 2.55;
+      const offset = (px - 32 * scale) / 2;
+      ctx.translate(offset, offset);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowBlur = 3;
       const path = new Path2D(JET_SVG_PATH);
       ctx.fillStyle = fillColor;
       ctx.fill(path);
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#020617';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.55;
       ctx.lineJoin = 'round';
       ctx.stroke(path);
       ctx.restore();
@@ -637,45 +626,49 @@
       return ctx.getImageData(0, 0, px, px);
     }
 
-    function buildStandDotSprite(isSelected) {
-      const px = 40;
-      const cvs = document.createElement('canvas');
-      cvs.width = px;
-      cvs.height = px;
-      const ctx = cvs.getContext('2d');
-
-      ctx.beginPath();
-      ctx.arc(20, 20, isSelected ? 15 : 12, 0, Math.PI * 2);
-      ctx.fillStyle = isSelected ? 'rgba(56, 189, 248, 0.35)' : 'rgba(16, 185, 129, 0.25)';
-      ctx.fill();
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = isSelected ? '#7dd3fc' : '#34d399';
-      ctx.stroke();
-
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.arc(20, 20, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = isSelected ? '#fff' : '#34d399';
-      ctx.fill();
-
-      return ctx.getImageData(0, 0, px, px);
-    }
-
     function registerRadarSprites() {
       const palette = [
-        ['plane-arr',  '#38bdf8', false],
-        ['plane-dep',  '#fbbf24', false],
-        ['plane-intl', '#a78bfa', false],
-        ['plane-gnd',  '#34d399', false],
-        ['plane-etc',  '#e2e8f0', false],
-        ['plane-sel',  '#ffffff', true],
+        ['plane-arr',   '#38bdf8', false, false],
+        ['plane-dep',   '#fbbf24', false, false],
+        ['plane-intl',  '#a78bfa', false, false],
+        ['plane-gnd',   '#22c55e', false, false],
+        ['plane-etc',   '#f1f5f9', false, false],
+        ['plane-sel',   '#ffffff', true,  false],
+        ['stand-plane', '#6ee7b7', false, true],
+        ['stand-sel',   '#ffffff', true,  true],
       ];
-      palette.forEach(([id, color, sel]) => {
-        if (!map.hasImage(id)) map.addImage(id, buildJetSprite(color, sel), { pixelRatio: 2 });
+      palette.forEach(([id, color, sel, parked]) => {
+        if (!map.hasImage(id)) map.addImage(id, buildJetSprite(color, sel, parked), { pixelRatio: 2 });
       });
-      if (!map.hasImage('stand-dot')) map.addImage('stand-dot', buildStandDotSprite(false), { pixelRatio: 2 });
-      if (!map.hasImage('stand-sel')) map.addImage('stand-sel', buildStandDotSprite(true), { pixelRatio: 2 });
+    }
+
+    function getSizeScale() {
+      const mode = document.getElementById('size-mode').value;
+      if (mode === 'xlarge') return { icon: 1.32, text: 1.22 };
+      if (mode === 'normal') return { icon: 0.78, text: 0.85 };
+      return { icon: 1.06, text: 1.05 }; // large (기본값: 기존 대비 ~45% 확대)
+    }
+
+    function applySizePreset() {
+      if (!overlayReady) return;
+      const s = getSizeScale();
+      if (map.getLayer('aircraft-icons-layer')) {
+        map.setLayoutProperty('aircraft-icons-layer', 'icon-size', [
+          'interpolate', ['linear'], ['zoom'],
+          2, Number((0.72 * s.icon).toFixed(2)),
+          6, Number((0.96 * s.icon).toFixed(2)),
+          10, Number((1.18 * s.icon).toFixed(2)),
+          14, Number((1.42 * s.icon).toFixed(2)),
+        ]);
+      }
+      if (map.getLayer('aircraft-labels-layer')) {
+        map.setLayoutProperty('aircraft-labels-layer', 'text-size', [
+          'interpolate', ['linear'], ['zoom'],
+          4.8, Math.round(12.5 * s.text),
+          9,   Math.round(14.5 * s.text),
+          14,  Math.round(16.5 * s.text),
+        ]);
+      }
     }
 
     function setupOverlayLayers() {
@@ -728,11 +721,7 @@
           id: 'trail-layer',
           type: 'line',
           source: 'trail-src',
-          paint: {
-            'line-color': '#38bdf8',
-            'line-width': 3,
-            'line-opacity': 0.95,
-          },
+          paint: { 'line-color': '#38bdf8', 'line-width': 3.5, 'line-opacity': 0.95 },
         });
       }
 
@@ -754,17 +743,17 @@
           id: 'rwy-layer',
           type: 'symbol',
           source: 'rwy-src',
-          minzoom: 13.8,
+          minzoom: 13.4,
           layout: {
             'text-field': ['get', 'label'],
             'text-font': ['Noto Sans Bold'],
-            'text-size': 10.5,
+            'text-size': 12.5,
             'text-allow-overlap': true,
           },
           paint: {
             'text-color': '#fde047',
-            'text-halo-color': 'rgba(2, 6, 23, 0.92)',
-            'text-halo-width': 1.8,
+            'text-halo-color': 'rgba(2, 6, 23, 0.95)',
+            'text-halo-width': 2.2,
           },
         });
       }
@@ -779,7 +768,7 @@
           source: 'aircraft-src',
           layout: {
             'icon-image': ['get', 'icon'],
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.58, 6, 0.76, 10, 0.92, 14, 1.12],
+            'icon-size': 1.0,
             'icon-rotate': ['get', 'track'],
             'icon-rotation-alignment': 'map',
             'icon-pitch-alignment': 'map',
@@ -795,12 +784,12 @@
           id: 'aircraft-labels-layer',
           type: 'symbol',
           source: 'aircraft-src',
-          minzoom: 6.5,
+          minzoom: 4.8,
           layout: {
             'text-field': ['get', 'label'],
             'text-font': ['Noto Sans Bold'],
-            'text-size': 10.5,
-            'text-offset': [0, -1.35],
+            'text-size': 14,
+            'text-offset': [0, -1.55],
             'text-anchor': 'bottom',
             'text-rotation-alignment': 'viewport',
             'text-pitch-alignment': 'viewport',
@@ -808,14 +797,15 @@
             'text-optional': true,
           },
           paint: {
-            'text-color': '#f8fafc',
-            'text-halo-color': 'rgba(2, 6, 23, 0.94)',
-            'text-halo-width': 2.0,
+            'text-color': '#ffffff',
+            'text-halo-color': 'rgba(2, 6, 23, 0.96)',
+            'text-halo-width': 2.4,
           },
         });
       }
 
       overlayReady = true;
+      applySizePreset();
       renderAirportPins();
       applyFiltersAndRender();
     }
@@ -823,7 +813,6 @@
     map.on('style.load', setupOverlayLayers);
 
     function changeBasemap(mode) {
-      currentBasemap = mode;
       overlayReady = false;
       map.setStyle(getMapStyleConfig(mode));
     }
@@ -847,12 +836,12 @@
     });
 
     // =====================================================================
-    // [상태 변수 및 실시간 추측항법(Dead-Reckoning) 보간 엔진]
+    // [무료 서버 부하 0 — 1초 단위 추측항법(Dead-Reckoning) 기동 엔진]
     // =====================================================================
     let allAircraft = [];
     let allApronItems = [];
     let allIcnHallItems = [];
-    let renderedFeatures = []; // 필터링 완료된 WebGL Feature 배열 (매 프레임 좌표만 고속 갱신)
+    let renderedFeatures = [];
     let currentApronTab = 'ALL';
     let selectedHex = null;
     let hoveredHex = null;
@@ -865,13 +854,29 @@
     let lastAnimFrameMs = 0;
     let lastArcUpdateMs = 0;
 
-    const motionMap = new Map();      // hex -> 실시간 위치·속도·기수 보간 상태
-    const trailsMap = new Map();      // hex -> 과거 항적 좌표 배열
-    const clientRouteMap = new Map(); // flight -> 백그라운드 보강된 노선
+    const motionMap = new Map();
+    const trailsMap = new Map();
+    const clientRouteMap = new Map();
     const attemptedEnrichSet = new Set();
     const airportPinMarkers = new Map();
 
-    // 최단 회전 각도 오프셋 계산 (-180 ~ +180)
+    // 세션 캐시에서 노선 복원 (새로고침 시 Worker 서브요청 재소모 방지)
+    try {
+      const savedRoutes = sessionStorage.getItem('kradar_routes_v82');
+      if (savedRoutes) {
+        const parsed = JSON.parse(savedRoutes);
+        for (const [k, v] of Object.entries(parsed)) clientRouteMap.set(k, v);
+      }
+    } catch (_) {}
+
+    function saveClientRoutesToSession() {
+      try {
+        if (clientRouteMap.size <= 1200) {
+          sessionStorage.setItem('kradar_routes_v82', JSON.stringify(Object.fromEntries(clientRouteMap.entries())));
+        }
+      } catch (_) {}
+    }
+
     function signedAngleOffset(currentDeg, targetDeg) {
       let d = (currentDeg - targetDeg) % 360;
       if (d > 180) d -= 360;
@@ -879,34 +884,30 @@
       return d;
     }
 
-    // 특정 시각(nowPerf) 기준 항공기의 부드러운 보간 위경도·기수 산출
     function evaluateMotionState(st, nowPerf) {
-      const smoothOn = document.getElementById('smooth-motion').checked;
-      if (!smoothOn || st.isVirtualStand) {
+      const mode = document.getElementById('motion-mode').value;
+      if (mode === 'off' || st.isVirtualStand) {
         st.dispLon = st.anchorLon;
         st.dispLat = st.anchorLat;
-        st.dispTrack = st.isVirtualStand ? 0 : st.track;
+        st.dispTrack = st.track;
         return st;
       }
 
       const elapsedSec = Math.max(0, (nowPerf - st.anchorTime) / 1000);
-      // 신호 지연 시 과도한 이탈 방지를 위해 지상 10초, 공중 18초까지만 전방 외삽
-      const maxExtrapolateSec = st.isGround ? 10 : 18;
+      const maxExtrapolateSec = st.isGround ? 14 : 24;
       const moveSec = Math.min(elapsedSec, maxExtrapolateSec);
 
-      let dLon = 0;
-      let dLat = 0;
+      let dLon = 0, dLat = 0;
       if (st.gs >= 2) {
-        const distMeters = st.gs * 0.514444 * moveSec; // 1 kt = 0.514444 m/s
+        const distMeters = st.gs * 0.514444 * moveSec;
         const trkRad = (st.track * Math.PI) / 180;
         const latRad = (st.anchorLat * Math.PI) / 180;
         dLat = (distMeters * Math.cos(trkRad)) / 111320;
         dLon = (distMeters * Math.sin(trkRad)) / (111320 * Math.max(0.15, Math.cos(latRad)));
       }
 
-      // 이전 위치와의 오차를 지수 감쇠(τ=1.8s)로 흡수해 폴링 시 점프 현상 제거
-      const posDecay = Math.exp(-elapsedSec / 1.8);
-      const trkDecay = Math.exp(-elapsedSec / 0.9);
+      const posDecay = Math.exp(-elapsedSec / 2.2);
+      const trkDecay = Math.exp(-elapsedSec / 1.1);
 
       let lon = st.anchorLon + dLon + st.offsetLon * posDecay;
       if (lon > 180) lon -= 360;
@@ -920,7 +921,6 @@
       return st;
     }
 
-    // 서버 폴링 수신 시 각 항공기 보간 기준점(Anchor) 무결점 동기화
     function syncMotionStates(list) {
       const nowPerf = performance.now();
       const activeHexes = new Set();
@@ -931,25 +931,19 @@
         activeHexes.add(ac.hex);
 
         const gs = Math.max(0, Number(ac.gs) || 0);
-        const track = ((Number(ac.track) || 0) % 360 + 360) % 360;
+        const defaultStandHdg = STATION_HEADING[ac.groundAirport] || 330;
+        const track = ac.isVirtualStand ? defaultStandHdg : (((Number(ac.track) || 0) % 360 + 360) % 360);
 
         if (!motionMap.has(ac.hex)) {
           motionMap.set(ac.hex, {
-            serverLon: lon,
-            serverLat: lat,
-            anchorLon: lon,
-            anchorLat: lat,
+            serverLon: lon, serverLat: lat,
+            anchorLon: lon, anchorLat: lat,
             anchorTime: nowPerf,
-            offsetLon: 0,
-            offsetLat: 0,
-            gs,
-            track,
-            offsetTrack: 0,
+            offsetLon: 0, offsetLat: 0,
+            gs, track, offsetTrack: 0,
             isGround: Boolean(ac.isGround),
             isVirtualStand: Boolean(ac.isVirtualStand),
-            dispLon: lon,
-            dispLat: lat,
-            dispTrack: track,
+            dispLon: lon, dispLat: lat, dispTrack: track,
           });
         } else {
           const st = motionMap.get(ac.hex);
@@ -958,8 +952,7 @@
           const sameServerPos = Math.abs(st.serverLon - lon) < 1e-6 && Math.abs(st.serverLat - lat) < 1e-6;
           const ageSec = (nowPerf - st.anchorTime) / 1000;
 
-          // 캐시된 동일 좌표 수신 시 항공기가 뒤로 되돌아가는 현상(Rubber-banding) 차단
-          if (!ac.isVirtualStand && sameServerPos && ageSec < 13 && gs >= 15) {
+          if (!ac.isVirtualStand && sameServerPos && ageSec < 16 && gs >= 12) {
             st.gs = gs;
             st.isGround = Boolean(ac.isGround);
             if (Math.abs(signedAngleOffset(st.dispTrack, track)) > 1) {
@@ -973,8 +966,6 @@
           if (diffLon > 180) diffLon -= 360;
           if (diffLon < -180) diffLon += 360;
           const diffLat = st.dispLat - lat;
-
-          // 장시간 탭 비활성 후 복귀 등 0.4도(약 40km) 이상 차이나면 즉시 위치 동기화
           const tooFar = Math.hypot(diffLon, diffLat) > 0.4;
 
           st.serverLon = lon;
@@ -997,16 +988,8 @@
       }
     }
 
-    // 매 프레임(30fps) WebGL 심볼·항적선·콜아웃·추적 카메라 동기화 루프
-    function animationLoop(nowPerf) {
-      requestAnimationFrame(animationLoop);
-
-      if (document.hidden || !overlayReady) return;
-      if (!document.getElementById('smooth-motion').checked) return;
-      if (nowPerf - lastAnimFrameMs < ANIM_FRAME_INTERVAL_MS) return;
-      lastAnimFrameMs = nowPerf;
-
-      if (renderedFeatures.length === 0) return;
+    function pushInterpolatedPositionsToMap(nowPerf) {
+      if (document.hidden || !overlayReady || renderedFeatures.length === 0) return;
       const src = map.getSource('aircraft-src');
       if (!src) return;
 
@@ -1017,18 +1000,16 @@
         evaluateMotionState(st, nowPerf);
         feat.geometry.coordinates[0] = st.dispLon;
         feat.geometry.coordinates[1] = st.dispLat;
-        feat.properties.track = st.isVirtualStand ? 0 : Math.round(st.dispTrack);
+        feat.properties.track = Math.round(st.dispTrack);
       }
 
       src.setData({ type: 'FeatureCollection', features: renderedFeatures });
 
-      // 호버 중인 항공기 콜아웃 실시간 위치 추적
       if (hoveredHex && hoveredHex !== selectedHex && !hoverCalloutEl.classList.contains('hidden')) {
         const hst = motionMap.get(hoveredHex);
         if (hst) hoverMarker.setLngLat([hst.dispLon, hst.dispLat]);
       }
 
-      // 선택된 항공기 콜아웃 + 꼬리 항적선 + 대권항로 + 카메라 추적 동기화
       if (selectedHex) {
         const sst = motionMap.get(selectedHex);
         if (sst) {
@@ -1037,10 +1018,10 @@
           updateLiveTrailTip(sst.dispLon, sst.dispLat);
 
           if (isFollowingSelected) {
-            map.jumpTo({ center: [sst.dispLon, sst.dispLat] });
+            map.easeTo({ center: [sst.dispLon, sst.dispLat], duration: 850, easing: (t) => t });
           }
 
-          if (nowPerf - lastArcUpdateMs > 600) {
+          if (nowPerf - lastArcUpdateMs > 900) {
             lastArcUpdateMs = nowPerf;
             const selAc = getEnrichedAircraftList().find((a) => a.hex === selectedHex);
             if (selAc) renderSelectedFlightArcs(selAc, sst.dispLon, sst.dispLat);
@@ -1048,22 +1029,44 @@
         }
       }
     }
+
+    // [핵심] 정확히 1초(1,000ms)마다 한 번씩 항공기 위치를 전진시키는 저부하 레이더 틱
+    setInterval(() => {
+      if (document.hidden) return;
+      const mode = document.getElementById('motion-mode').value;
+      if (mode !== 'tick1s') return;
+      pushInterpolatedPositionsToMap(performance.now());
+
+      const dot = document.getElementById('status-dot');
+      if (dot && dot.classList.contains('dot-green')) {
+        dot.classList.add('dot-pulse');
+        setTimeout(() => dot.classList.remove('dot-pulse'), 180);
+      }
+    }, 1000);
+
+    // 사용자가 30fps 연속 모드를 선택한 경우에만 프레임 루프 작동
+    function animationLoop(nowPerf) {
+      requestAnimationFrame(animationLoop);
+      if (document.hidden || !overlayReady) return;
+      if (document.getElementById('motion-mode').value !== 'smooth30') return;
+      if (nowPerf - lastAnimFrameMs < ANIM_FRAME_INTERVAL_MS) return;
+      lastAnimFrameMs = nowPerf;
+      pushInterpolatedPositionsToMap(nowPerf);
+    }
     requestAnimationFrame(animationLoop);
 
     // =====================================================================
-    // [콜아웃 마커, 카메라 추적(Follow Cam), 공항 핀 인터랙션]
+    // [콜아웃 마커, 카메라 추적, 공항 핀]
     // =====================================================================
     const hoverCalloutEl = document.createElement('div');
     hoverCalloutEl.className = 'ac-callout hidden';
     const hoverMarker = new maplibregl.Marker({ element: hoverCalloutEl, anchor: 'bottom', opacityWhenCovered: '0' })
-      .setLngLat([127.0, 36.0])
-      .addTo(map);
+      .setLngLat([127.0, 36.0]).addTo(map);
 
     const selectedCalloutEl = document.createElement('div');
     selectedCalloutEl.className = 'ac-callout selected hidden';
     const selectedMarker = new maplibregl.Marker({ element: selectedCalloutEl, anchor: 'bottom', opacityWhenCovered: '0' })
-      .setLngLat([127.0, 36.0])
-      .addTo(map);
+      .setLngLat([127.0, 36.0]).addTo(map);
 
     function setFollowCam(enable) {
       isFollowingSelected = Boolean(enable && selectedHex);
@@ -1089,10 +1092,7 @@
       }
     }
 
-    // 사용자가 지도를 직접 드래그하면 카메라 추적 자동 해제
-    map.on('dragstart', () => {
-      if (isFollowingSelected) setFollowCam(false);
-    });
+    map.on('dragstart', () => { if (isFollowingSelected) setFollowCam(false); });
 
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1103,8 +1103,8 @@
         const wrap = document.createElement('div');
         const cls = info.tier === 'hub' ? 'apt-pin' : (info.tier === 'kr' ? 'apt-pin minor' : 'apt-pin overseas');
         const iconSvg = info.tier === 'hub'
-          ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><path d="M12 2v20M5 9l7-4 7 4M8 22h8"/></svg>`
-          : `<span style="width:6px;height:6px;border-radius:50%;background:${info.tier === 'kr' ? '#38bdf8' : '#818cf8'};display:inline-block;"></span>`;
+          ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5"><path d="M12 2v20M5 9l7-4 7 4M8 22h8"/></svg>`
+          : `<span style="width:7px;height:7px;border-radius:50%;background:${info.tier === 'kr' ? '#38bdf8' : '#818cf8'};display:inline-block;"></span>`;
         wrap.innerHTML = `<div class="${cls}" title="${escapeHtml(info.name)} (${iata})">${iconSvg}<span>${iata}</span></div>`;
 
         wrap.addEventListener('click', (ev) => {
@@ -1113,8 +1113,7 @@
         });
 
         const marker = new maplibregl.Marker({ element: wrap, opacityWhenCovered: '0' })
-          .setLngLat([info.lon, info.lat])
-          .addTo(map);
+          .setLngLat([info.lon, info.lat]).addTo(map);
         airportPinMarkers.set(iata, { marker, el: wrap, info });
       }
     }
@@ -1125,8 +1124,8 @@
       for (const [, entry] of airportPinMarkers.entries()) {
         const { el, info } = entry;
         let show = true;
-        if (z >= 13.8) show = false;
-        else if (info.tier === 'kr' && z < 6.5) show = false;
+        if (z >= 13.7) show = false;
+        else if (info.tier === 'kr' && z < 6.2) show = false;
         else if (info.tier === 'intl' && !info.globalHub && z < 4.5) show = false;
         el.style.display = show ? 'block' : 'none';
       }
@@ -1141,23 +1140,21 @@
 
       const canFilter = Array.from(document.getElementById('filter-airport').options).some((o) => o.value === iata);
       const html = `
-        <div style="min-width:190px;">
-          <div style="font-weight:800; font-size:14px; color:#38bdf8;">${escapeHtml(info.name)} (${iata})</div>
-          <div style="display:flex; gap:10px; margin:8px 0; font-size:12px; background:#020617; padding:6px 8px; border-radius:6px;">
+        <div style="min-width:205px;">
+          <div style="font-weight:800; font-size:15px; color:#38bdf8;">${escapeHtml(info.name)} (${iata})</div>
+          <div style="display:flex; gap:10px; margin:8px 0; font-size:13px; background:#020617; padding:7px 9px; border-radius:6px;">
             <span>도착 <strong style="color:#38bdf8;">${arrCnt}</strong></span>
             <span>출발 <strong style="color:#fbbf24;">${depCnt}</strong></span>
             <span>지상 <strong style="color:#34d399;">${gndCnt}</strong></span>
           </div>
-          <div style="display:flex; gap:5px;">
-            <button class="btn-airport" style="flex:1; padding:5px;" onclick="zoomToAirport('${iata}')">공항 확대</button>
-            <button class="btn-apron" style="flex:1; padding:5px;" onclick="filterByAirportCode('${iata}', ${canFilter})">노선 보기</button>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-airport" style="flex:1; padding:6px;" onclick="zoomToAirport('${iata}')">공항 확대</button>
+            <button class="btn-apron" style="flex:1; padding:6px;" onclick="filterByAirportCode('${iata}', ${canFilter})">노선 보기</button>
           </div>
         </div>
       `;
-      activePopup = new maplibregl.Popup({ closeButton: true, offset: 14, maxWidth: '240px', locationOccludedOpacity: 0 })
-        .setLngLat([info.lon, info.lat])
-        .setHTML(html)
-        .addTo(map);
+      activePopup = new maplibregl.Popup({ closeButton: true, offset: 14, maxWidth: '250px', locationOccludedOpacity: 0 })
+        .setLngLat([info.lon, info.lat]).setHTML(html).addTo(map);
     }
 
     window.zoomToAirport = function(iata) {
@@ -1167,8 +1164,8 @@
         map.flyTo({
           center: [AIRPORTS_DB[iata].lon, AIRPORTS_DB[iata].lat],
           zoom: AIRPORTS_DB[iata].zoom || 14,
-          pitch: 42,
-          duration: 1300,
+          pitch: 40,
+          duration: 1200,
         });
       }
     };
@@ -1227,14 +1224,11 @@
     });
 
     // =====================================================================
-    // [3D 구체 대권항로(Great-Circle Slerp) 계산]
+    // [3D 구체 대권항로 계산]
     // =====================================================================
     function buildGreatCircleSegments(lon1, lat1, lon2, lat2, steps = 64) {
-      const rad = Math.PI / 180;
-      const deg = 180 / Math.PI;
-      const p1 = lat1 * rad, l1 = lon1 * rad;
-      const p2 = lat2 * rad, l2 = lon2 * rad;
-
+      const rad = Math.PI / 180, deg = 180 / Math.PI;
+      const p1 = lat1 * rad, l1 = lon1 * rad, p2 = lat2 * rad, l2 = lon2 * rad;
       const x1 = Math.cos(p1) * Math.cos(l1), y1 = Math.cos(p1) * Math.sin(l1), z1 = Math.sin(p1);
       const x2 = Math.cos(p2) * Math.cos(l2), y2 = Math.cos(p2) * Math.sin(l2), z2 = Math.sin(p2);
 
@@ -1248,12 +1242,8 @@
         const f = i / steps;
         const a = Math.sin((1 - f) * omega) / sinOmega;
         const b = Math.sin(f * omega) / sinOmega;
-        const x = a * x1 + b * x2;
-        const y = a * y1 + b * y2;
-        const z = a * z1 + b * z2;
-        const lat = Math.atan2(z, Math.hypot(x, y)) * deg;
-        const lon = Math.atan2(y, x) * deg;
-        rawPts.push([lon, lat]);
+        const x = a * x1 + b * x2, y = a * y1 + b * y2, z = a * z1 + b * z2;
+        rawPts.push([Math.atan2(y, x) * deg, Math.atan2(z, Math.hypot(x, y)) * deg]);
       }
 
       const segments = [];
@@ -1264,18 +1254,14 @@
         const diff = curLon - prevLon;
         if (Math.abs(diff) > 180) {
           if (diff < -180) {
-            const unwrapped = curLon + 360;
-            const t = (180 - prevLon) / (unwrapped - prevLon);
+            const t = (180 - prevLon) / ((curLon + 360) - prevLon);
             const crossLat = prevLat + t * (curLat - prevLat);
-            current.push([180, crossLat]);
-            segments.push(current);
+            current.push([180, crossLat]); segments.push(current);
             current = [[-180, crossLat], [curLon, curLat]];
           } else {
-            const unwrapped = curLon - 360;
-            const t = (-180 - prevLon) / (unwrapped - prevLon);
+            const t = (-180 - prevLon) / ((curLon - 360) - prevLon);
             const crossLat = prevLat + t * (curLat - prevLat);
-            current.push([-180, crossLat]);
-            segments.push(current);
+            current.push([-180, crossLat]); segments.push(current);
             current = [[180, crossLat], [curLon, curLat]];
           }
         } else {
@@ -1287,10 +1273,14 @@
     }
 
     // =====================================================================
-    // [Cloudflare Worker 데이터 수신 및 10건 단위 연속 노선 보강]
+    // [Cloudflare Worker 10초 주기 저부하 폴링]
     // =====================================================================
     async function fetchRadarData(force = false) {
       if (isFetching) return;
+      if (document.hidden && !force) {
+        scheduleNextPoll();
+        return;
+      }
       isFetching = true;
       setStatusDot('amber');
 
@@ -1303,6 +1293,8 @@
         allApronItems = Array.isArray(data.apronItems) ? data.apronItems : [];
         allIcnHallItems = Array.isArray(data.icnHallItems) ? data.icnHallItems : [];
 
+        document.getElementById('btn-apron-toggle').textContent = `📋 운항·게이트 현황판 (${allApronItems.length})`;
+
         syncMotionStates(allAircraft);
         updateApiStatusBadges(data.apiStatus || {}, data.adsbSource || 'Worker');
         triggerBackgroundEnrich(allAircraft);
@@ -1310,7 +1302,7 @@
         applyFiltersAndRender();
         renderApronBoard();
 
-        document.getElementById('last-updated').textContent = `갱신 ${new Date().toLocaleTimeString('ko-KR')}`;
+        document.getElementById('last-updated').textContent = `동기화 ${new Date().toLocaleTimeString('ko-KR')}`;
         setStatusDot('emerald');
       } catch (err) {
         setStatusDot('rose');
@@ -1321,9 +1313,8 @@
       }
     }
 
-    // Worker v7.2의 10대 제한에 맞춰 미확인 노선을 10대씩 순차 보강
     async function triggerBackgroundEnrich(list) {
-      if (isEnriching) return;
+      if (isEnriching || document.hidden) return;
       const pending = list.filter(
         (ac) => ac.needsEnrich && !clientRouteMap.has(ac.flight) && !attemptedEnrichSet.has(ac.flight)
       );
@@ -1350,13 +1341,16 @@
               updated = true;
             }
           }
-          if (updated) applyFiltersAndRender();
+          if (updated) {
+            saveClientRoutesToSession();
+            applyFiltersAndRender();
+          }
         }
       } catch (_) {} finally {
         isEnriching = false;
         if (pending.length > 10) {
           if (enrichRetryTimer) clearTimeout(enrichRetryTimer);
-          enrichRetryTimer = setTimeout(() => triggerBackgroundEnrich(allAircraft), 1500);
+          enrichRetryTimer = setTimeout(() => triggerBackgroundEnrich(allAircraft), 3500);
         }
       }
     }
@@ -1381,7 +1375,7 @@
     }
 
     // =====================================================================
-    // [필터링 및 3D WebGL 레이어 구성]
+    // [필터링 및 3D WebGL 항공기 레이어 렌더링]
     // =====================================================================
     function applyFiltersAndRender() {
       const airport = document.getElementById('filter-airport').value;
@@ -1395,9 +1389,9 @@
 
       const enriched = getEnrichedAircraftList();
       const livePlanes = enriched.filter((a) => !a.isVirtualStand);
+      const groundTotal = enriched.filter((a) => a.isGround && (!a.isVirtualStand || showVirtual)).length;
       const routeKnown = livePlanes.filter((a) => a.origin !== '-' || a.dest !== '-').length;
-      const intlCount = enriched.filter((a) => a.isIntl && (!a.isVirtualStand || showVirtual)).length;
-      document.getElementById('route-coverage').textContent = `노선매칭 ${routeKnown}/${livePlanes.length}대 · 국제선 ${intlCount}대`;
+      document.getElementById('route-coverage').textContent = `노선매칭 ${routeKnown}/${livePlanes.length}대 · 지상/주기장 ${groundTotal}대`;
 
       const filtered = enriched.filter((ac) => {
         if (!Number.isFinite(Number(ac.lat)) || !Number.isFinite(Number(ac.lon))) return false;
@@ -1447,7 +1441,7 @@
         const isSel = selectedHex === ac.hex;
         let icon = 'plane-etc';
         if (ac.isVirtualStand) {
-          icon = isSel ? 'stand-sel' : 'stand-dot';
+          icon = isSel ? 'stand-sel' : 'stand-plane';
         } else if (isSel) {
           icon = 'plane-sel';
         } else if (ac.isGround) {
@@ -1462,12 +1456,12 @@
           icon = 'plane-intl';
         }
 
-        let label = ac.isVirtualStand && zoom < 12.5 ? '' : ac.flight;
-        if (label && (zoom >= 11 || airport !== 'ALL') && (ac.origin !== '-' || ac.dest !== '-')) {
+        let label = (ac.isVirtualStand && zoom < 11.2 && labelMode !== 'all') ? '' : ac.flight;
+        if (label && (zoom >= 9.8 || airport !== 'ALL') && (ac.origin !== '-' || ac.dest !== '-')) {
           label += ` ${ac.origin !== '-' ? ac.origin : '?'}→${ac.dest !== '-' ? ac.dest : '?'}`;
         }
         const badge = ac.stand !== '-' ? `S${ac.stand}` : (ac.gate !== '-' ? ac.gate : '');
-        if (label && zoom >= 13.5 && badge) label += ` [${badge}]`;
+        if (label && zoom >= 12.8 && badge) label += ` [${badge}]`;
         if (isSel) label = '';
 
         const st = motionMap.get(ac.hex);
@@ -1484,14 +1478,11 @@
             origin: ac.origin,
             dest: ac.dest,
             icon,
-            track: ac.isVirtualStand ? 0 : dispTrk,
+            track: dispTrk,
             label,
-            sortKey: isSel ? 1000 : (ac.isVirtualStand ? 1 : 50),
+            sortKey: isSel ? 1000 : (ac.isVirtualStand ? 10 : (ac.isGround ? 40 : 60)),
           },
-          geometry: {
-            type: 'Point',
-            coordinates: [dispLon, dispLat],
-          },
+          geometry: { type: 'Point', coordinates: [dispLon, dispLat] },
         };
       });
 
@@ -1525,12 +1516,11 @@
     function renderSelectedFlightArcs(ac, curLon, curLat) {
       if (!overlayReady || !map.getSource('route-arcs-src')) return;
       const arcFeatures = [];
-
       if (ac.origin && AIRPORTS_DB[ac.origin]) {
         const o = AIRPORTS_DB[ac.origin];
         arcFeatures.push({
           type: 'Feature',
-          properties: { color: '#38bdf8', width: 2.0, opacity: 0.55 },
+          properties: { color: '#38bdf8', width: 2.2, opacity: 0.6 },
           geometry: { type: 'MultiLineString', coordinates: buildGreatCircleSegments(o.lon, o.lat, curLon, curLat, 64) },
         });
       }
@@ -1538,24 +1528,20 @@
         const d = AIRPORTS_DB[ac.dest];
         arcFeatures.push({
           type: 'Feature',
-          properties: { color: '#fbbf24', width: 2.4, opacity: 0.88 },
+          properties: { color: '#fbbf24', width: 2.6, opacity: 0.9 },
           geometry: { type: 'MultiLineString', coordinates: buildGreatCircleSegments(curLon, curLat, d.lon, d.lat, 64) },
         });
       }
-
       map.getSource('route-arcs-src').setData({ type: 'FeatureCollection', features: arcFeatures });
     }
 
-    // 과거 항적 포인트 + 현재 실시간 보간 중인 기체 꼬리 좌표를 빈틈없이 연결
     function updateLiveTrailTip(liveLon, liveLat) {
       if (!overlayReady || !map.getSource('trail-src')) return;
       const basePts = selectedHex ? (trailsMap.get(selectedHex) || []) : [];
       const coords = basePts.slice();
       if (Number.isFinite(liveLon) && Number.isFinite(liveLat)) {
         const last = coords[coords.length - 1];
-        if (!last || last[0] !== liveLon || last[1] !== liveLat) {
-          coords.push([liveLon, liveLat]);
-        }
+        if (!last || last[0] !== liveLon || last[1] !== liveLat) coords.push([liveLon, liveLat]);
       }
       const features = coords.length > 1
         ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }]
@@ -1606,7 +1592,7 @@
         map.flyTo({
           center: [lon, lat],
           zoom: Math.max(map.getZoom(), ac.isGround ? 14.8 : 10.5),
-          pitch: ac.isGround ? 45 : map.getPitch(),
+          pitch: ac.isGround ? 42 : map.getPitch(),
           duration: 1100,
         });
       }
@@ -1621,9 +1607,7 @@
       intlEl.style.color = ac.isIntl ? '#a5b4fc' : '#6ee7b7';
       intlEl.style.border = ac.isIntl ? '1px solid #6366f1' : '1px solid #10b981';
 
-      const followBtn = document.getElementById('btn-follow-cam');
-      followBtn.classList.toggle('hidden', Boolean(ac.isVirtualStand));
-
+      document.getElementById('btn-follow-cam').classList.toggle('hidden', Boolean(ac.isVirtualStand));
       document.getElementById('d-sub').textContent = `${ac.type || '-'} · 등록기호 ${ac.reg || '-'}`;
       document.getElementById('d-origin').textContent = ac.origin || '-';
       document.getElementById('d-dest').textContent = ac.dest || '-';
@@ -1642,7 +1626,7 @@
       }
 
       document.getElementById('d-time').textContent = ac.schedTime || '-';
-      document.getElementById('d-alt').textContent = ac.isGround ? (ac.isVirtualStand ? 'GATE (게이트 대기)' : 'GROUND (지상/활주로)') : `${ac.alt != null ? ac.alt.toLocaleString() : '-'} ft`;
+      document.getElementById('d-alt').textContent = ac.isGround ? (ac.isVirtualStand ? 'GATE (주기장 대기)' : 'GROUND (지상/활주로)') : `${ac.alt != null ? ac.alt.toLocaleString() : '-'} ft`;
       document.getElementById('d-gs').textContent = `${ac.gs || 0} kt`;
       document.getElementById('d-track').textContent = ac.isVirtualStand ? '-' : `${Math.round(ac.track || 0)}°`;
       document.getElementById('d-hex').textContent = ac.isVirtualStand ? 'ADS-B OFF' : (ac.hex || '-');
@@ -1663,12 +1647,14 @@
 
     function onAirportFilterChange() {
       const val = document.getElementById('filter-airport').value;
-      if (AIRPORTS_DB[val] && map.getZoom() >= 11) {
-        const c = map.getCenter();
-        if (Math.hypot(c.lat - AIRPORTS_DB[val].lat, c.lng - AIRPORTS_DB[val].lon) > 0.3) {
-          setFollowCam(false);
-          map.flyTo({ center: [127.45, 35.95], zoom: 6.4, pitch: 0, duration: 900 });
-        }
+      if (AIRPORTS_DB[val]) {
+        setFollowCam(false);
+        map.flyTo({
+          center: [AIRPORTS_DB[val].lon, AIRPORTS_DB[val].lat],
+          zoom: AIRPORTS_DB[val].zoom || 13.5,
+          pitch: 36,
+          duration: 1100,
+        });
       }
       applyFiltersAndRender();
     }
@@ -1679,7 +1665,7 @@
         if (!isGlobeMode) toggleGlobeProjection();
         map.flyTo({ center: [127.5, 32.0], zoom: 2.25, pitch: 0, bearing: 0, duration: 1400 });
       } else if (key === 'KR') {
-        map.flyTo({ center: [127.45, 35.95], zoom: 6.5, pitch: 0, bearing: 0, duration: 1100 });
+        map.flyTo({ center: [127.45, 35.95], zoom: 6.4, pitch: 0, bearing: 0, duration: 1100 });
       } else if (AIRPORTS_DB[key]) {
         map.flyTo({
           center: [AIRPORTS_DB[key].lon, AIRPORTS_DB[key].lat],
@@ -1691,7 +1677,7 @@
     }
 
     // =====================================================================
-    // [좌측 실시간 운항·게이트 현황판]
+    // [좌측 실시간 운항·게이트 현황판 (현재 시각 중심 정렬)]
     // =====================================================================
     function toggleApronBoard() {
       document.getElementById('apron-board').classList.toggle('hidden');
@@ -1711,15 +1697,15 @@
       if ((currentApronTab === 'ICN' || currentApronTab === 'ALL') && allIcnHallItems.length > 0) {
         hallBox.classList.remove('hidden');
         hallBox.innerHTML = `
-          <div style="font-weight:700; color:#67e8f9; margin-bottom:5px;">인천공항(ICN) 입국장 혼잡도</div>
+          <div style="font-weight:800; color:#67e8f9; margin-bottom:6px;">인천공항(ICN) 입국장 혼잡도</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
             ${allIcnHallItems.slice(0, 8).map((h) => `
-              <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:4px 7px;">
+              <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:5px 8px;">
                 <div style="display:flex; justify-content:space-between; font-weight:700;">
                   <span>${escapeHtml(h.terno)} · ${escapeHtml(h.zone)}</span>
                   <span style="color:#34d399;">${escapeHtml(h.level)}</span>
                 </div>
-                <div style="font-size:10px; color:#94a3b8;">${escapeHtml(h.paxInfo)} ${escapeHtml(h.time)}</div>
+                <div style="font-size:11px; color:#94a3b8;">${escapeHtml(h.paxInfo)} ${escapeHtml(h.time)}</div>
               </div>
             `).join('')}
           </div>
@@ -1733,6 +1719,9 @@
 
       const box = document.getElementById('apron-list');
       const search = document.getElementById('filter-search').value.trim().toUpperCase();
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
       const items = allApronItems.filter((it) => {
         if (currentApronTab !== 'ALL' && it.stationIata !== currentApronTab) return false;
         if (search) {
@@ -1743,42 +1732,60 @@
       });
 
       if (items.length === 0) {
-        box.innerHTML = `<div style="padding:18px; text-align:center; color:#94a3b8;">표시할 운항·게이트 항목이 없습니다.</div>`;
+        box.innerHTML = `<div style="padding:22px; text-align:center; color:#94a3b8;">표시할 운항·게이트 항목이 없습니다.</div>`;
         return;
       }
 
-      box.innerHTML = items.slice(0, 300).map((it) => {
+      // 레이더 포착 기체 및 현재 시각에 가장 가까운 운항편을 상단에 배치
+      items.sort((a, b) => {
+        const ha = a.trackedHex || hexLookup.get(a.flight) || '';
+        const hb = b.trackedHex || hexLookup.get(b.flight) || '';
+        const liveA = ha && !ha.startsWith('stand_') ? 0 : (ha ? 1 : 2);
+        const liveB = hb && !hb.startsWith('stand_') ? 0 : (hb ? 1 : 2);
+        if (liveA !== liveB) return liveA - liveB;
+
+        const parseDiff = (t) => {
+          if (!t || !/^\d{2}:\d{2}$/.test(t)) return 999;
+          const [h, m] = t.split(':').map(Number);
+          let d = Math.abs((h * 60 + m) - nowMin);
+          if (d > 720) d = 1440 - d;
+          return d;
+        };
+        return parseDiff(a.time) - parseDiff(b.time);
+      });
+
+      box.innerHTML = items.slice(0, 320).map((it) => {
         const matchedHex = it.trackedHex || hexLookup.get(it.flight) || '';
         const isLive = matchedHex && !matchedHex.startsWith('stand_');
         const badge = isLive
-          ? `<span style="padding:2px 6px; border-radius:4px; background:rgba(6,78,59,0.85); color:#6ee7b7; border:1px solid #10b981; font-size:10px;">레이더 포착</span>`
-          : (matchedHex ? `<span style="padding:2px 6px; border-radius:4px; background:rgba(30,41,59,0.9); color:#38bdf8; border:1px solid #0284c7; font-size:10px;">터미널 표시</span>`
-                        : `<span style="padding:2px 6px; border-radius:4px; background:#1e293b; color:#94a3b8; font-size:10px;">예정/대기</span>`);
+          ? `<span style="padding:2px 7px; border-radius:4px; background:rgba(6,78,59,0.9); color:#6ee7b7; border:1px solid #10b981; font-size:11px; font-weight:700;">레이더 포착</span>`
+          : (matchedHex ? `<span style="padding:2px 7px; border-radius:4px; background:rgba(30,41,59,0.95); color:#38bdf8; border:1px solid #0284c7; font-size:11px; font-weight:700;">주기장 표시</span>`
+                        : `<span style="padding:2px 7px; border-radius:4px; background:#1e293b; color:#94a3b8; font-size:11px;">예정/대기</span>`);
         const clickFn = matchedHex
           ? `selectAircraftByHex('${escapeHtml(matchedHex)}', true)`
           : `flyToPreset('${escapeHtml(it.stationIata)}')`;
         const locTxt = it.stand !== '-' ? `Spot ${escapeHtml(it.stand)}` : (it.gate !== '-' ? escapeHtml(it.gate) : '미배정');
         const dirTxt = it.io === 'DEP'
-          ? `<span style="color:#fbbf24; font-weight:700;">출발</span>`
-          : `<span style="color:#38bdf8; font-weight:700;">도착</span>`;
+          ? `<span style="color:#fbbf24; font-weight:800;">출발</span>`
+          : `<span style="color:#38bdf8; font-weight:800;">도착</span>`;
         const cityHint = it.io === 'DEP' ? (it.destName || '') : (it.originName || '');
 
         return `
           <div class="apron-row" onclick="${clickFn}">
             <div>
-              <div style="display:flex; align-items:center; gap:5px;">
-                <span style="padding:1px 5px; border-radius:4px; background:#1e293b; font-family:monospace; font-size:10px;">${escapeHtml(it.stationIata)}</span>
-                <strong style="color:#f8fafc;">${escapeHtml(it.flight)}</strong>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="padding:2px 6px; border-radius:4px; background:#1e293b; font-family:monospace; font-size:11px; font-weight:700;">${escapeHtml(it.stationIata)}</span>
+                <strong style="color:#f8fafc; font-size:14px;">${escapeHtml(it.flight)}</strong>
                 ${dirTxt}
-                ${cityHint ? `<span style="font-size:10.5px; color:#67e8f9;">(${escapeHtml(cityHint)})</span>` : ''}
+                ${cityHint ? `<span style="font-size:11.5px; color:#67e8f9;">(${escapeHtml(cityHint)})</span>` : ''}
               </div>
-              <div style="font-size:11px; color:#94a3b8; margin-top:3px;">
+              <div style="font-size:12px; color:#94a3b8; margin-top:4px;">
                 ${escapeHtml(it.origin)} → ${escapeHtml(it.dest)} · ${escapeHtml(it.time || '-')} · ${escapeHtml(it.status)}
               </div>
             </div>
             <div style="text-align:right; flex-shrink:0;">
-              <div style="font-weight:700; color:#34d399;">${locTxt}</div>
-              <div style="margin-top:3px;">${badge}</div>
+              <div style="font-weight:800; color:#34d399; font-size:13px;">${locTxt}</div>
+              <div style="margin-top:4px;">${badge}</div>
             </div>
           </div>
         `;
@@ -1800,12 +1807,11 @@
       document.getElementById('status-dot').className = cls[color] || 'dot dot-amber';
     }
 
-    ['filter-dir', 'filter-ground', 'show-virtual-stands', 'smooth-motion', 'label-mode', 'filter-search'].forEach((id) => {
+    ['filter-dir', 'filter-ground', 'show-virtual-stands', 'motion-mode', 'label-mode', 'filter-search'].forEach((id) => {
       document.getElementById(id).addEventListener('input', () => { applyFiltersAndRender(); renderApronBoard(); });
       document.getElementById(id).addEventListener('change', () => { applyFiltersAndRender(); renderApronBoard(); });
     });
 
-    // 다른 탭에서 돌아왔을 때 최신 상태로 즉시 폴링 재개
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) manualRefresh(false);
     });
