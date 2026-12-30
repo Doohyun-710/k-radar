@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>K-RADAR v7.1 한반도 실시간 항공 관제</title>
+  <title>K-RADAR v7.2 한반도 실시간 항공 관제</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -14,6 +14,11 @@
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
     }
     #map { width: 100%; height: 100%; background: #090d16; z-index: 1; }
+
+    /* CARTO 없이 OSM 활주로·유도로 정밀 타일을 FlightRadar 다크 톤으로 변환 */
+    .leaflet-layer.dark-radar-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(96%) saturate(72%);
+    }
 
     .topbar {
       position: fixed; top: 10px; left: 10px; right: 10px; z-index: 1000;
@@ -151,7 +156,7 @@
   <div class="topbar">
     <div class="brand-box">
       <span id="status-dot" class="dot dot-amber"></span>
-      <span class="brand-title">K-RADAR v7.1</span>
+      <span class="brand-title">K-RADAR v7.2</span>
       <span id="ac-count" class="count-badge">0대</span>
     </div>
 
@@ -201,7 +206,8 @@
       <button class="btn-airport" onclick="flyToPreset('PUS')">김해(PUS)</button>
 
       <select id="basemap-select" class="select-map" onchange="changeBasemap(this.value)">
-        <option value="cartoDark">다크 레이더 (활주로 정밀)</option>
+        <option value="osmDark">다크 레이더 (활주로 정밀)</option>
+        <option value="esriDark">다크 심플 (Esri 관제)</option>
         <option value="osm">주간 상세 유도로 (OSM)</option>
         <option value="sat">위성 지도 (Esri HD)</option>
       </select>
@@ -291,7 +297,6 @@
   </div>
 
   <script>
-    // 생성하신 Cloudflare Worker 주소 기본 내장 완료
     const WORKER_URL = 'https://k-radar-api.dh1004222.workers.dev';
 
     const POLL_INTERVAL_MS = 7000;
@@ -370,25 +375,91 @@
     const trailsMap = new Map();
     const clientRouteMap = new Map();
 
-    const map = L.map('map', { center: [35.95, 127.45], zoom: 7, zoomControl: false, preferCanvas: true });
+    // =====================================================================
+    // [단일 지구 고정 설정] 경도 -180~+180 밖으로 복제 타일 렌더링 및 드래그 차단
+    // =====================================================================
+    const SINGLE_WORLD_BOUNDS = L.latLngBounds(
+      L.latLng(-85.0511, -180),
+      L.latLng(85.0511, 180)
+    );
+
+    function calcSingleWorldMinZoom() {
+      const screenW = window.innerWidth || 1280;
+      return Math.max(2, Math.min(3, Math.ceil(Math.log2(screenW / 256))));
+    }
+
+    const map = L.map('map', {
+      center: [35.95, 127.45],
+      zoom: 7,
+      minZoom: calcSingleWorldMinZoom(),
+      maxZoom: 19,
+      maxBounds: SINGLE_WORLD_BOUNDS,
+      maxBoundsViscosity: 1.0,
+      worldCopyJump: false,
+      zoomControl: false,
+      preferCanvas: true,
+    });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    const cartoDarkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO'
-    }).addTo(map);
-    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '© OpenStreetMap'
+    window.addEventListener('resize', () => {
+      const minZ = calcSingleWorldMinZoom();
+      map.setMinZoom(minZ);
+      if (map.getZoom() < minZ) map.setZoom(minZ);
     });
+
+    // =====================================================================
+    // [무인증 타일 레이어] CARTO 완전 제거 (API KEY REQUIRED 발생 원천 차단)
+    // =====================================================================
+    const COMMON_TILE_OPTS = {
+      noWrap: true,
+      bounds: SINGLE_WORLD_BOUNDS,
+    };
+
+    // 1) 기본: OpenStreetMap 활주로·유도로 정밀 도면 + 다크 레이더 필터
+    const osmDarkLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      ...COMMON_TILE_OPTS,
+      maxZoom: 19,
+      className: 'dark-radar-tiles',
+      attribution: '© OpenStreetMap contributors',
+    }).addTo(map);
+
+    // 2) Esri 다크 심플 관제 타일 (무인증)
+    const esriDarkGroup = L.layerGroup([
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        ...COMMON_TILE_OPTS, maxZoom: 19, maxNativeZoom: 16, attribution: '© Esri'
+      }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        ...COMMON_TILE_OPTS, maxZoom: 19, maxNativeZoom: 16
+      })
+    ]);
+
+    // 3) 주간 상세 유도로 (OSM 원본)
+    const osmDayLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      ...COMMON_TILE_OPTS,
+      maxZoom: 19,
+      attribution: '© OpenStreetMap contributors',
+    });
+
+    // 4) 위성 지도 + Esri 무료 지명 라벨 (CARTO 라벨 제거)
     const satGroup = L.layerGroup([
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: '© Esri' }),
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', opacity: 0.85 })
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        ...COMMON_TILE_OPTS, maxZoom: 19, maxNativeZoom: 18, attribution: '© Esri'
+      }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        ...COMMON_TILE_OPTS, maxZoom: 19, maxNativeZoom: 18, opacity: 0.9
+      })
     ]);
 
     function changeBasemap(mode) {
-      map.removeLayer(cartoDarkLayer); map.removeLayer(osmLayer); map.removeLayer(satGroup);
-      if (mode === 'osm') osmLayer.addTo(map);
+      map.removeLayer(osmDarkLayer);
+      map.removeLayer(esriDarkGroup);
+      map.removeLayer(osmDayLayer);
+      map.removeLayer(satGroup);
+
+      if (mode === 'esriDark') esriDarkGroup.addTo(map);
+      else if (mode === 'osm') osmDayLayer.addTo(map);
       else if (mode === 'sat') satGroup.addTo(map);
-      else cartoDarkLayer.addTo(map);
+      else osmDarkLayer.addTo(map);
     }
 
     const runwayThresholdLayer = L.layerGroup();
