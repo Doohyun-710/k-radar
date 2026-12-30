@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#030611" />
-  <title>K-RADAR v8.4 3D Globe 실시간 항공 관제</title>
+  <title>K-RADAR v8.5 3D Globe 실시간 항공 관제</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <style>
@@ -48,29 +48,43 @@
       box-shadow: 0 8px 24px rgba(0,0,0,0.7);
     }
 
-    /* 상단 관제 툴바 (헤더 + 접이식 컨트롤 패널 2단 구조) */
+    /* 상단 관제 툴바 (오버플로우 원천 방지 구조) */
     .topbar {
       position: fixed;
       top: calc(10px + env(safe-area-inset-top, 0px));
       left: 10px; right: 10px; z-index: 1050;
+      max-width: calc(100vw - 20px);
       background: rgba(11, 18, 34, 0.92); backdrop-filter: blur(14px);
       border: 1px solid rgba(71, 85, 105, 0.82);
       padding: 8px 12px; border-radius: 12px;
       box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+      overflow: hidden;
     }
     .topbar-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; width: 100%; min-width: 0; flex-wrap: wrap;
     }
-    .brand-box { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .brand-box {
+      display: flex; align-items: center; gap: 7px;
+      min-width: 0; flex: 0 1 auto;
+    }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; transition: transform 0.2s; }
     .dot-amber { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
     .dot-green { background: #34d399; box-shadow: 0 0 9px #34d399; }
     .dot-red { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
     .dot-pulse { transform: scale(1.32); }
     .brand-title { font-weight: 800; font-size: 15px; color: #38bdf8; letter-spacing: 0.3px; white-space: nowrap; }
-    .count-badge { font-size: 12.5px; background: #1e293b; color: #f8fafc; padding: 3px 8px; border-radius: 6px; font-family: monospace; font-weight: 800; white-space: nowrap; }
+    .count-badge {
+      font-size: 12.5px; background: #1e293b; color: #f8fafc;
+      padding: 3px 8px; border-radius: 6px;
+      font-family: monospace; font-weight: 800;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
 
-    .header-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .header-actions {
+      display: flex; align-items: center; justify-content: flex-end;
+      gap: 5px; min-width: 0; flex: 0 1 auto; flex-wrap: wrap; margin-left: auto;
+    }
     .topbar-body {
       display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
       margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(51, 65, 85, 0.75);
@@ -87,14 +101,33 @@
     .chk-label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; white-space: nowrap; }
     .select-motion { border-color: #0ea5e9; background: rgba(12, 74, 110, 0.55); color: #e0f2fe; font-weight: 700; }
     .select-size { border-color: #f59e0b; background: rgba(120, 53, 15, 0.45); color: #fef3c7; font-weight: 700; }
-    .btn-apron { background: rgba(6, 78, 59, 0.92); border-color: #10b981; color: #a7f3d0; font-weight: 700; }
+
+    .btn-apron {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(6, 78, 59, 0.92); border-color: #10b981;
+      color: #a7f3d0; font-weight: 700; max-width: 100%;
+    }
     .btn-apron:hover { background: rgba(6, 95, 70, 1); }
+    .apron-cnt-pill {
+      display: inline-block;
+      background: rgba(2, 6, 23, 0.55); color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      padding: 1px 6px; border-radius: 999px;
+      font-size: 11px; font-family: monospace; font-weight: 800;
+      font-variant-numeric: tabular-nums; line-height: 1.25;
+    }
+
+    .btn-flight-only {
+      background: rgba(30, 41, 59, 0.95); border-color: #38bdf8;
+      color: #bae6fd; font-weight: 700;
+    }
     .btn-menu { background: rgba(30, 41, 59, 0.95); border-color: #64748b; color: #e2e8f0; font-weight: 700; }
     .btn-min { background: rgba(15, 23, 42, 0.9); border-color: #475569; color: #94a3b8; font-weight: 800; padding: 6px 9px; }
     .btn-globe { background: rgba(30, 58, 138, 0.9); border-color: #3b82f6; color: #dbeafe; font-weight: 700; }
     .btn-airport { background: rgba(12, 74, 110, 0.88); border-color: #0284c7; color: #bae6fd; font-weight: 700; }
-    .btn-active { background: #0284c7 !important; border-color: #7dd3fc !important; color: #fff !important; }
+    .btn-active { background: #0284c7 !important; border-color: #7dd3fc !important; color: #fff !important; box-shadow: 0 0 10px rgba(56, 189, 248, 0.35); }
     .select-map { background: rgba(49, 46, 129, 0.88); border-color: #6366f1; color: #e0e7ff; font-weight: 600; }
+    .only-mobile-refresh { display: none; }
 
     /* 좌측 운항·게이트 현황 드로어 */
     .drawer {
@@ -105,7 +138,11 @@
     }
     .drawer-head { padding: 11px 14px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
     .tabs { display: flex; background: #020617; border-bottom: 1px solid #1e293b; }
-    .tab-btn { flex: 1; background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 9px 4px; color: #94a3b8; font-size: 12.5px; }
+    .tab-btn {
+      flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      border-radius: 0; padding: 9px 2px; color: #94a3b8; font-size: 12.5px;
+    }
     .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; font-weight: 800; }
     .drawer-list { flex: 1; overflow-y: auto; font-size: 13px; -webkit-overflow-scrolling: touch; }
     .apron-row { padding: 10px 14px; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -198,17 +235,24 @@
     @media (max-width: 860px) {
       .topbar {
         top: calc(8px + env(safe-area-inset-top, 0px));
-        left: 8px; right: 8px; padding: 7px 10px;
+        left: 8px; right: 8px;
+        max-width: calc(100vw - 16px);
+        padding: 7px 9px;
       }
-      .brand-title { font-size: 14px; }
-      .brand-sub-3d { display: none; }
-      .apron-txt-long { display: none; }
-      .header-actions button { padding: 5px 8px; font-size: 12px; }
+      .brand-box { gap: 5px; }
+      .brand-title { font-size: 13px; letter-spacing: -0.3px; }
+      .brand-sub-3d, .apron-txt-long, .fo-txt-long { display: none; }
+      .count-badge { font-size: 11.5px; padding: 2px 6px; }
 
-      /* 펼쳤을 때 깔끔한 2열 스크롤 그리드로 정렬 */
+      .header-actions { gap: 4px; }
+      .header-actions button { padding: 5px 7px; font-size: 11.5px; }
+      .btn-apron { gap: 4px; }
+      .apron-cnt-pill { font-size: 10.5px; padding: 1px 4px; }
+
+      /* 펼쳤을 때 오버플로우 없는 2열 그리드 (minmax(0, 1fr) 적용) */
       .topbar-body {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         gap: 7px;
         max-height: 66vh;
         overflow-y: auto;
@@ -217,35 +261,36 @@
       .topbar-body > input[type="text"] {
         grid-column: 1 / -1;
         width: 100% !important;
-        font-size: 16px; /* iOS Safari 입력 시 강제 화면 줌인 방지 */
+        font-size: 16px;
         padding: 8px 10px;
       }
       .topbar-body > select,
       .topbar-body > .chk-label {
-        width: 100%;
-        font-size: 13px;
+        width: 100%; min-width: 0;
+        font-size: 12.5px;
         padding: 7px 8px;
+        overflow: hidden; text-overflow: ellipsis;
       }
       .preset-group {
         grid-column: 1 / -1;
         margin-left: 0;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
         padding-top: 6px;
         border-top: 1px dashed rgba(51, 65, 85, 0.7);
       }
       .preset-group > select {
         grid-column: 1 / -1;
-        width: 100%;
+        width: 100%; min-width: 0;
       }
       .preset-group > button {
-        width: 100%;
-        padding: 7px 6px;
+        width: 100%; min-width: 0;
+        padding: 7px 4px;
         text-align: center;
+        overflow: hidden; text-overflow: ellipsis;
       }
 
-      /* 좌측 운항현황판 -> 모바일 하단 바텀시트 */
       .drawer {
         top: auto; left: 0; right: 0; bottom: 0;
         width: 100%; max-width: 100%; height: 62vh;
@@ -254,7 +299,6 @@
         padding-bottom: env(safe-area-inset-bottom, 0px);
       }
 
-      /* 우측 항공기 상세카드 -> 모바일 하단 컴팩트 바텀시트 */
       .detail-card {
         top: auto; left: 0; right: 0; bottom: 0;
         width: 100%; max-height: 48vh; overflow-y: auto;
@@ -264,7 +308,6 @@
         -webkit-overflow-scrolling: touch;
       }
 
-      /* 하단 상태바 -> 1줄 가로 스크롤 슬림 바 (우측 지도 확대 버튼 여백 확보) */
       .bottombar {
         left: 8px; right: 52px;
         bottom: calc(8px + env(safe-area-inset-bottom, 0px));
@@ -279,6 +322,20 @@
       .bottombar::-webkit-scrollbar { display: none; }
       .hide-on-mobile { display: none !important; }
     }
+
+    /* 스마트폰 세로 모드: 상단바 여유 공간 확보 (이모지 축소 & 새로고침 메뉴 이동) */
+    @media (max-width: 540px) {
+      .ico-opt { display: none; }
+      #btn-refresh-header { display: none; }
+      .only-mobile-refresh { display: inline-block; }
+      .header-actions { gap: 3.5px; }
+      .header-actions button { padding: 5px 6.5px; }
+    }
+
+    /* 초소형 화면(355px 이하) 또는 시스템 큰 글씨 설정 시 타이틀 자동 생략으로 1줄 유지 */
+    @media (max-width: 355px) {
+      .brand-title { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -290,13 +347,12 @@
   <button id="mini-pill" class="mini-pill hidden" onclick="setMiniMode(false)" title="상단 메뉴 다시 펼치기">
     <span id="mini-dot" class="dot dot-amber"></span>
     <span>K-RADAR</span>
-    <span id="mini-count" style="color:#38bdf8; font-family:monospace;">0대</span>
+    <span id="mini-count" style="color:#38bdf8; font-family:monospace; font-variant-numeric:tabular-nums;">0대</span>
     <span style="color:#94a3b8; font-size:11px;">▾ 메뉴</span>
   </button>
 
   <!-- 상단 관제 툴바 -->
   <div id="topbar" class="topbar">
-    <!-- 항상 1줄로 유지되는 슬림 헤더 -->
     <div class="topbar-header">
       <div class="brand-box">
         <span id="status-dot" class="dot dot-amber"></span>
@@ -306,15 +362,19 @@
 
       <div class="header-actions">
         <button id="btn-apron-toggle" class="btn-apron" onclick="toggleApronBoard()">
-          📋 현황<span class="apron-txt-long">판</span> <span id="apron-cnt-txt"></span>
+          <span class="ico-opt">📋 </span><span>현황<span class="apron-txt-long">판</span></span>
+          <span id="apron-cnt-txt" class="apron-cnt-pill">0</span>
         </button>
-        <button onclick="manualRefresh(false)" title="즉시 새로고침">↻</button>
-        <button id="btn-menu-toggle" class="btn-menu" onclick="toggleMenuBody()">⚙ 메뉴 ▾</button>
+        <button id="btn-flight-only" class="btn-flight-only" onclick="toggleFlightOnly()" title="확대해도 노선·주기장·게이트를 숨기고 항공기 위에 항공편명만 표시합니다">
+          <span class="ico-opt">🏷 </span><span>편명만<span class="fo-txt-long">(상세숨김)</span></span>
+        </button>
+        <button id="btn-refresh-header" onclick="manualRefresh(false)" title="즉시 새로고침">↻</button>
+        <button id="btn-menu-toggle" class="btn-menu" onclick="toggleMenuBody()"><span class="ico-opt">⚙ </span>메뉴▾</button>
         <button class="btn-min" onclick="setMiniMode(true)" title="메뉴 완전 최소화 (지도 전체화면)">—</button>
       </div>
     </div>
 
-    <!-- 접고 펼칠 수 있는 필터 & 프리셋 패널 (모바일은 기본 접힘) -->
+    <!-- 접고 펼칠 수 있는 필터 & 프리셋 패널 -->
     <div id="topbar-body" class="topbar-body">
       <input id="filter-search" type="text" placeholder="🔍 편명(KE85)·공항·게이트 검색" style="width: 175px;" />
 
@@ -374,6 +434,7 @@
 
         <button id="btn-tilt" onclick="toggleCameraTilt()">📐 3D 각도</button>
         <button id="btn-proj" class="btn-active" onclick="toggleGlobeProjection()">🌐 3D지구</button>
+        <button class="only-mobile-refresh" onclick="manualRefresh(false)">↻ 새로고침</button>
 
         <select id="basemap-select" class="select-map" onchange="changeBasemap(this.value)">
           <option value="satHybrid">Google Earth 위성 3D</option>
@@ -407,7 +468,7 @@
     </div>
   </div>
 
-  <!-- 항공기 클릭 상세 카드 (모바일에서는 접이식 하단 시트) -->
+  <!-- 항공기 클릭 상세 카드 -->
   <div id="detail-panel" class="detail-card hidden">
     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
       <div>
@@ -482,11 +543,36 @@
     const isMobileScreen = () => window.innerWidth <= 860;
 
     // =====================================================================
-    // [모바일·데스크톱 메뉴 접기 / 완전 최소화 / 상세카드 폴딩 UI 제어]
+    // [모바일·데스크톱 메뉴 접기 / 최소화 / 항공편명 단독 표시 토글 제어]
     // =====================================================================
-    let isMenuOpen = !isMobileScreen(); // 모바일에서는 처음부터 1줄 슬림 모드로 시작
+    let isMenuOpen = !isMobileScreen();
     let isMiniMode = false;
     let isDetailFolded = false;
+    let isFlightOnlyLabel = false;
+
+    try {
+      isFlightOnlyLabel = sessionStorage.getItem('kradar_flight_only_v85') === '1';
+    } catch (_) {}
+
+    function syncFlightOnlyBtn() {
+      const btn = document.getElementById('btn-flight-only');
+      if (!btn) return;
+      btn.classList.toggle('btn-active', isFlightOnlyLabel);
+      btn.setAttribute('aria-pressed', isFlightOnlyLabel ? 'true' : 'false');
+    }
+
+    function toggleFlightOnly() {
+      isFlightOnlyLabel = !isFlightOnlyLabel;
+      try {
+        sessionStorage.setItem('kradar_flight_only_v85', isFlightOnlyLabel ? '1' : '0');
+      } catch (_) {}
+      // 라벨이 '호버만'으로 꺼져 있었을 때 편명만 버튼을 켜면 자동으로 라벨이 보이도록 전환
+      if (isFlightOnlyLabel && document.getElementById('label-mode').value === 'hover') {
+        document.getElementById('label-mode').value = 'auto';
+      }
+      syncFlightOnlyBtn();
+      applyFiltersAndRender();
+    }
 
     function syncMenuUi() {
       const topbar = document.getElementById('topbar');
@@ -499,7 +585,7 @@
       body.classList.toggle('hidden', !isMenuOpen);
 
       if (btn) {
-        btn.textContent = isMenuOpen ? '▲ 접기' : '⚙ 메뉴 ▾';
+        btn.innerHTML = isMenuOpen ? '▲ 접기' : '<span class="ico-opt">⚙ </span>메뉴▾';
         btn.classList.toggle('btn-active', isMenuOpen);
       }
     }
@@ -524,6 +610,7 @@
     }
 
     syncMenuUi();
+    syncFlightOnlyBtn();
 
     const STATION_HEADING = { ICN: 334, GMP: 322, PUS: 270, CJU: 340, CJJ: 240, TAE: 315 };
 
@@ -1131,11 +1218,11 @@
     const attemptedEnrichSet = new Set();
 
     try {
-      const savedRoutes = sessionStorage.getItem('kradar_routes_v84');
+      const savedRoutes = sessionStorage.getItem('kradar_routes_v85');
       if (savedRoutes) {
         for (const [k, v] of Object.entries(JSON.parse(savedRoutes))) clientRouteMap.set(k, v);
       }
-      const savedGround = sessionStorage.getItem('kradar_ground_hold_v84');
+      const savedGround = sessionStorage.getItem('kradar_ground_hold_v85');
       if (savedGround) {
         const now = Date.now();
         for (const [hex, rec] of Object.entries(JSON.parse(savedGround))) {
@@ -1149,7 +1236,7 @@
     function saveClientRoutesToSession() {
       try {
         if (clientRouteMap.size <= 1400) {
-          sessionStorage.setItem('kradar_routes_v84', JSON.stringify(Object.fromEntries(clientRouteMap.entries())));
+          sessionStorage.setItem('kradar_routes_v85', JSON.stringify(Object.fromEntries(clientRouteMap.entries())));
         }
       } catch (_) {}
     }
@@ -1165,7 +1252,7 @@
         while (clientGroundHoldMap.size > 350) {
           clientGroundHoldMap.delete(clientGroundHoldMap.keys().next().value);
         }
-        sessionStorage.setItem('kradar_ground_hold_v84', JSON.stringify(Object.fromEntries(clientGroundHoldMap.entries())));
+        sessionStorage.setItem('kradar_ground_hold_v85', JSON.stringify(Object.fromEntries(clientGroundHoldMap.entries())));
       } catch (_) {}
     }
 
@@ -1534,7 +1621,7 @@
           </div>
           <div style="display:flex; gap:6px;">
             <button class="btn-airport" style="flex:1; padding:6px;" onclick="zoomToAirport('${iata}')">공항 확대</button>
-            <button class="btn-apron" style="flex:1; padding:6px;" onclick="filterByAirportCode('${iata}', ${canFilter})">노선 보기</button>
+            <button class="btn-apron" style="flex:1; padding:6px; justify-content:center;" onclick="filterByAirportCode('${iata}', ${canFilter})">노선 보기</button>
           </div>
           ${overlapHtml}
         </div>
@@ -1578,7 +1665,6 @@
       applyFiltersAndRender();
     });
 
-    // 모바일 손가락 터치 오차를 보정하는 가장 가까운 기체 탐색
     function queryClosestAircraft(point) {
       if (!map.getLayer('aircraft-icons-layer')) return [];
       let hits = map.queryRenderedFeatures(point, { layers: ['aircraft-icons-layer'] });
@@ -1608,7 +1694,6 @@
         ? map.queryRenderedFeatures(e.point, { layers: ['airports-base-layer'] })
         : [];
 
-      // 데스크톱에서 마우스 오버로 공항이 최상단에 올라온 상태거나, 기체가 없는 공항 배지를 탭했을 때 공항 팝업 표시
       if (aptHits && aptHits.length > 0 && (hoveredAirportIata || acHits.length === 0)) {
         const iata = aptHits[0].properties && aptHits[0].properties.iata;
         if (iata && AIRPORTS_DB[iata]) {
@@ -1670,7 +1755,9 @@
         hoveredHex = p.hex;
         const st = motionMap.get(p.hex);
         const coords = st ? [st.dispLon, st.dispLat] : acHits[0].geometry.coordinates;
-        const rt = ((p.origin && p.origin !== '-') || (p.dest && p.dest !== '-')) ? `${p.origin}→${p.dest}` : '';
+        const rt = (!isFlightOnlyLabel && ((p.origin && p.origin !== '-') || (p.dest && p.dest !== '-')))
+          ? `${p.origin}→${p.dest}`
+          : '';
         hoverCalloutEl.innerHTML = `${escapeHtml(p.flight)}${rt ? `<span class="sub">${escapeHtml(rt)}</span>` : ''}`;
         hoverCalloutEl.classList.remove('hidden');
         hoverMarker.setLngLat(coords);
@@ -1753,7 +1840,7 @@
 
         allAircraft = reconcilePersistentGroundAircraft(rawAircraft, allApronItems);
 
-        document.getElementById('apron-cnt-txt').textContent = `(${allApronItems.length})`;
+        document.getElementById('apron-cnt-txt').textContent = String(allApronItems.length);
 
         syncMotionStates(allAircraft);
         updateApiStatusBadges(data.apiStatus || {}, data.adsbSource || 'Worker');
@@ -1773,7 +1860,6 @@
       }
     }
 
-    // Worker v7.7 규격(1회 5건)에 맞춰 정확히 5대씩 백그라운드 보강
     async function triggerBackgroundEnrich(list) {
       if (isEnriching || document.hidden) return;
       const pending = list.filter(
@@ -1919,12 +2005,15 @@
           icon = 'plane-intl';
         }
 
+        // '편명만' 버튼 활성화 시 확대를 하더라도 노선·주기장·게이트를 숨기고 항공편명만 표시
         let label = (ac.isVirtualStand && zoom < 11.2 && labelMode !== 'all') ? '' : ac.flight;
-        if (label && (zoom >= 9.8 || airport !== 'ALL') && (ac.origin !== '-' || ac.dest !== '-')) {
-          label += ` ${ac.origin !== '-' ? ac.origin : '?'}→${ac.dest !== '-' ? ac.dest : '?'}`;
+        if (!isFlightOnlyLabel) {
+          if (label && (zoom >= 9.8 || airport !== 'ALL') && (ac.origin !== '-' || ac.dest !== '-')) {
+            label += ` ${ac.origin !== '-' ? ac.origin : '?'}→${ac.dest !== '-' ? ac.dest : '?'}`;
+          }
+          const badge = ac.stand !== '-' ? `S${ac.stand}` : (ac.gate !== '-' ? ac.gate : '');
+          if (label && zoom >= 12.8 && badge) label += ` [${badge}]`;
         }
-        const badge = ac.stand !== '-' ? `S${ac.stand}` : (ac.gate !== '-' ? ac.gate : '');
-        if (label && zoom >= 12.8 && badge) label += ` [${badge}]`;
         if (isSel) label = '';
 
         const st = motionMap.get(ac.hex);
@@ -1969,9 +2058,14 @@
     }
 
     function updateSelectedCallout(ac, lon, lat) {
-      const rt = (ac.origin !== '-' || ac.dest !== '-') ? `${ac.origin !== '-' ? ac.origin : '?'}→${ac.dest !== '-' ? ac.dest : '?'}` : '';
-      const badge = ac.stand !== '-' ? ` [S${ac.stand}]` : (ac.gate !== '-' ? ` [${ac.gate}]` : '');
-      selectedCalloutEl.innerHTML = `${escapeHtml(ac.flight)}<span class="sub">${escapeHtml(rt + badge)}</span>`;
+      const rt = (!isFlightOnlyLabel && (ac.origin !== '-' || ac.dest !== '-'))
+        ? `${ac.origin !== '-' ? ac.origin : '?'}→${ac.dest !== '-' ? ac.dest : '?'}`
+        : '';
+      const badge = (!isFlightOnlyLabel && (ac.stand !== '-' || ac.gate !== '-'))
+        ? (ac.stand !== '-' ? ` [S${ac.stand}]` : ` [${ac.gate}]`)
+        : '';
+      const sub = rt + badge;
+      selectedCalloutEl.innerHTML = `${escapeHtml(ac.flight)}${sub ? `<span class="sub">${escapeHtml(sub)}</span>` : ''}`;
       selectedCalloutEl.classList.remove('hidden');
       selectedMarker.setLngLat([lon, lat]);
     }
@@ -2039,7 +2133,6 @@
       selectedHex = hex;
       hoverCalloutEl.classList.add('hidden');
 
-      // 모바일에서는 기체 선택 시 현황판·상단메뉴를 자동으로 닫아 지도 시야 확보
       if (isMobileScreen()) {
         document.getElementById('apron-board').classList.add('hidden');
         isMenuOpen = false;
@@ -2286,6 +2379,10 @@
     }
 
     function manualRefresh(force = false) {
+      if (isMobileScreen() && isMenuOpen) {
+        isMenuOpen = false;
+        syncMenuUi();
+      }
       if (pollTimer) clearTimeout(pollTimer);
       fetchRadarData(force);
     }
