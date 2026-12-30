@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>K-RADAR v7 한반도 실시간 항공 관제 (FlightRadar Edition)</title>
+  <title>K-RADAR v7.1 한반도 실시간 항공 관제</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -15,7 +15,6 @@
     }
     #map { width: 100%; height: 100%; background: #090d16; z-index: 1; }
 
-    /* 상단 관제 바 */
     .topbar {
       position: fixed; top: 10px; left: 10px; right: 10px; z-index: 1000;
       display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
@@ -46,9 +45,8 @@
     .select-map { background: rgba(49, 46, 129, 0.85); border-color: #6366f1; color: #e0e7ff; }
     .right-group { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 
-    /* 주기장·운항 현황 드로어 */
     .drawer {
-      position: fixed; top: 64px; left: 10px; bottom: 48px; width: 370px; max-width: calc(100vw - 20px);
+      position: fixed; top: 64px; left: 10px; bottom: 48px; width: 375px; max-width: calc(100vw - 20px);
       z-index: 1000; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px);
       border: 1px solid #334155; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
       box-shadow: 0 15px 30px rgba(0,0,0,0.55);
@@ -62,9 +60,8 @@
     .apron-row { padding: 9px 12px; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .apron-row:hover { background: #1e293b; }
 
-    /* 우측 상세 카드 */
     .detail-card {
-      position: fixed; top: 64px; right: 10px; width: 300px; z-index: 1000;
+      position: fixed; top: 64px; right: 10px; width: 305px; z-index: 1000;
       background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(10px);
       border: 1px solid #334155; border-radius: 12px; padding: 14px;
       box-shadow: 0 15px 30px rgba(0,0,0,0.55);
@@ -75,12 +72,11 @@
       padding: 10px 14px; margin: 10px 0 8px;
     }
     .route-code { font-size: 20px; font-weight: 800; color: #f8fafc; font-family: monospace; }
-    .route-city { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+    .route-city { font-size: 10.5px; color: #94a3b8; margin-top: 2px; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #1e293b; padding: 9px; border-radius: 8px; margin-bottom: 10px; font-size: 12px; }
     .kv-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3.5px 0; border-bottom: 1px dashed rgba(51,65,85,0.45); }
     .muted { color: #94a3b8; }
 
-    /* 하단 상태바 */
     .bottombar {
       position: fixed; bottom: 10px; left: 10px; z-index: 1000;
       display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
@@ -90,7 +86,6 @@
     .legend-item { display: inline-flex; align-items: center; gap: 4px; }
     .lg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-    /* 항공기 마커 (줌 반응형 & FlightRadar 스타일) */
     .leaflet-div-icon { background: transparent !important; border: none !important; }
     .ac-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
     .ac-label {
@@ -117,11 +112,8 @@
       background: rgba(16, 185, 129, 0.25); border: 2px dashed #34d399;
       display: flex; align-items: center; justify-content: center;
     }
-    .stand-marker-dot::before {
-      content: ""; width: 6px; height: 6px; border-radius: 50%; background: #34d399;
-    }
+    .stand-marker-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #34d399; }
 
-    /* Flightradar24 스타일 공항 위치 핀 */
     .apt-pin {
       display: inline-flex; align-items: center; gap: 4px;
       background: rgba(12, 74, 110, 0.92); color: #e0f2fe;
@@ -145,34 +137,21 @@
       pointer-events: none;
     }
 
-    /* Leaflet 팝업 다크 커스텀 */
     .leaflet-popup-content-wrapper, .leaflet-popup-tip {
       background: rgba(15, 23, 42, 0.96) !important; color: #f1f5f9 !important;
       border: 1px solid #38bdf8; box-shadow: 0 10px 25px rgba(0,0,0,0.6) !important;
     }
     .leaflet-popup-content { margin: 10px 12px !important; font-size: 12px; }
-
-    /* 서버 설정 모달 */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); z-index: 2000;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .modal-card {
-      width: 440px; max-width: calc(100vw - 24px); background: #0f172a;
-      border: 1px solid #475569; border-radius: 14px; padding: 18px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.7);
-    }
     .leaflet-control-attribution { background: rgba(15, 23, 42, 0.75) !important; color: #94a3b8 !important; font-size: 10px !important; }
     .leaflet-control-attribution a { color: #38bdf8 !important; }
   </style>
 </head>
 <body>
 
-  <!-- 상단 컨트롤 툴바 -->
   <div class="topbar">
     <div class="brand-box">
       <span id="status-dot" class="dot dot-amber"></span>
-      <span class="brand-title">K-RADAR v7</span>
+      <span class="brand-title">K-RADAR v7.1</span>
       <span id="ac-count" class="count-badge">0대</span>
     </div>
 
@@ -199,9 +178,9 @@
       <span>지상·활주로만</span>
     </label>
 
-    <label class="chk-label" title="트랜스폰더를 끈 주기장 배정 대기 항공기를 터미널에 표시">
+    <label class="chk-label" title="트랜스폰더를 끈 게이트/주기장 대기 항공기를 터미널에 표시">
       <input id="show-virtual-stands" type="checkbox" checked />
-      <span>주기장 대기기체</span>
+      <span>게이트 대기기체</span>
     </label>
 
     <select id="label-mode" title="항공기 편명 라벨 표시 방식">
@@ -210,9 +189,9 @@
       <option value="hover">라벨: 마우스오버</option>
     </select>
 
-    <input id="filter-search" type="text" placeholder="편명(KE85)·공항(JFK)·주기장" style="width: 155px;" />
+    <input id="filter-search" type="text" placeholder="편명(KE85)·공항(NRT)·게이트" style="width: 155px;" />
 
-    <button class="btn-apron" onclick="toggleApronBoard()">운항·주기장 현황판</button>
+    <button class="btn-apron" onclick="toggleApronBoard()">운항·게이트 현황판</button>
 
     <div class="right-group">
       <button onclick="flyToPreset('KR')">한반도</button>
@@ -227,20 +206,18 @@
         <option value="sat">위성 지도 (Esri HD)</option>
       </select>
 
-      <button onclick="openServerModal()" title="Cloudflare Worker 서버 주소 설정">⚙ 서버</button>
-      <button onclick="manualRefresh(true)" title="즉시 새로고침">↻</button>
+      <button onclick="manualRefresh(false)" title="즉시 새로고침">↻</button>
     </div>
   </div>
 
-  <!-- 지도 영역 -->
   <div id="map"></div>
 
-  <!-- 좌측 실시간 운항·주기장 현황판 -->
+  <!-- 좌측 운항·주기장 현황판 -->
   <div id="apron-board" class="drawer hidden">
     <div class="drawer-head">
       <div>
-        <div style="font-size:13px; font-weight:700; color:#34d399;">실시간 운항·주기장 현황판 (IATA)</div>
-        <div id="apron-api-summary" style="font-size:11px; color:#94a3b8; margin-top:2px;">데이터 연동 대기중...</div>
+        <div style="font-size:13px; font-weight:700; color:#34d399;">실시간 운항·게이트·주기장 현황 (IATA)</div>
+        <div id="apron-api-summary" style="font-size:11px; color:#94a3b8; margin-top:2px;">서버 연동중...</div>
       </div>
       <button onclick="toggleApronBoard()" style="padding:2px 7px;">✕</button>
     </div>
@@ -263,7 +240,7 @@
       <div>
         <div style="display:flex; align-items:center; gap:6px;">
           <span id="d-flight" style="font-size:19px; font-weight:800; color:#38bdf8;">-</span>
-          <span id="d-intl-badge" style="font-size:10px; padding:1px 6px; border-radius:4px; background:#1e1b4b; color:#a5b4fc; border:1px solid #6366f1;">-</span>
+          <span id="d-intl-badge" style="font-size:10px; padding:1px 6px; border-radius:4px;">-</span>
         </div>
         <div id="d-sub" style="font-size:11px; color:#94a3b8; margin-top:2px;">-</div>
       </div>
@@ -283,13 +260,14 @@
     </div>
 
     <div class="detail-grid">
-      <div><span class="muted" style="display:block; font-size:11px;">배정 주기장 (Spot)</span><strong id="d-stand" style="color:#34d399; font-size:13px;">-</strong></div>
-      <div><span class="muted" style="display:block; font-size:11px;">탑승구 / 터미널</span><strong id="d-gate" style="color:#fcd34d; font-size:13px;">-</strong></div>
+      <div><span class="muted" style="display:block; font-size:11px;">주기장 (Spot)</span><strong id="d-stand" style="color:#34d399; font-size:13px;">-</strong></div>
+      <div><span class="muted" style="display:block; font-size:11px;">터미널 / 게이트</span><strong id="d-gate" style="color:#fcd34d; font-size:13px;">-</strong></div>
     </div>
 
     <div>
-      <div class="kv-row"><span class="muted">운항 상태</span><strong id="d-status">-</strong></div>
-      <div class="kv-row"><span class="muted">예정/변경 시각</span><span id="d-time" style="font-family:monospace;">-</span></div>
+      <div class="kv-row"><span class="muted">운항 현황</span><strong id="d-status">-</strong></div>
+      <div id="d-extra-row" class="kv-row hidden"><span class="muted">카운터 / 수하물</span><span id="d-extra" style="color:#bae6fd;">-</span></div>
+      <div class="kv-row"><span class="muted">예정 / 변경시각</span><span id="d-time" style="font-family:monospace;">-</span></div>
       <div class="kv-row"><span class="muted">고도 (Baro)</span><span id="d-alt" style="font-family:monospace;">-</span></div>
       <div class="kv-row"><span class="muted">대지속도 (GS)</span><span id="d-gs" style="font-family:monospace;">-</span></div>
       <div class="kv-row"><span class="muted">기수 (Track)</span><span id="d-track" style="font-family:monospace;">-</span></div>
@@ -298,50 +276,27 @@
     </div>
   </div>
 
-  <!-- 하단 범례 및 API 상태바 -->
+  <!-- 하단 상태바 -->
   <div class="bottombar">
     <span class="legend-item"><span class="lg-dot" style="background:#38bdf8;"></span>국내공항 도착(ARR)</span>
     <span class="legend-item"><span class="lg-dot" style="background:#fbbf24;"></span>국내공항 출발(DEP)</span>
     <span class="legend-item"><span class="lg-dot" style="background:#a78bfa;"></span>국제선/통과항로</span>
-    <span class="legend-item"><span class="lg-dot" style="background:#34d399;"></span>활주로·지상/주기장</span>
+    <span class="legend-item"><span class="lg-dot" style="background:#34d399;"></span>활주로·지상/게이트</span>
     <span style="color:#475569;">|</span>
     <span id="route-coverage" style="font-family:monospace; color:#67e8f9;">노선확인 대기</span>
     <span style="color:#475569;">|</span>
-    <span id="api-badges" style="font-family:monospace; color:#94a3b8;">서버 연결중...</span>
+    <span id="api-badges" style="font-family:monospace; color:#94a3b8;">Worker 연결중...</span>
     <span style="color:#475569;">|</span>
     <span id="last-updated" style="color:#cbd5e1;">갱신 대기중</span>
   </div>
 
-  <!-- Worker URL 설정 모달 -->
-  <div id="server-modal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong style="font-size:15px; color:#38bdf8;">Cloudflare Worker 백엔드 연결</strong>
-        <button onclick="closeServerModal()" style="padding:2px 7px;">✕</button>
-      </div>
-      <p style="font-size:12px; color:#cbd5e1; line-height:1.5; margin:0 0 10px;">
-        배포한 Cloudflare Worker 주소를 입력하면 3대 권역 멀티 ADS-B와 공공데이터(인천 국제선·김포·김해·제주 주기장)가 통합 연동됩니다.<br/>
-        <span style="color:#94a3b8;">(비워둘 경우 OpenSky 공개 ADS-B 직접 수신 폴백 모드로 동작합니다.)</span>
-      </p>
-      <input id="worker-url-input" type="text" placeholder="https://k-radar-api.계정명.workers.dev" style="width:100%; padding:9px 10px; margin-bottom:12px;" />
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button onclick="closeServerModal()">취소</button>
-        <button class="btn-apron" onclick="saveWorkerUrl()">저장 후 즉시 연결</button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    // =====================================================================
-    // [설정] 배포한 Cloudflare Worker URL을 아래에 입력하면 전 사원에게 기본 적용됩니다.
-    // 예: const DEFAULT_WORKER_URL = 'https://k-radar-api.myname.workers.dev';
-    // =====================================================================
-    const DEFAULT_WORKER_URL = '';
+    // 생성하신 Cloudflare Worker 주소 기본 내장 완료
+    const WORKER_URL = 'https://k-radar-api.dh1004222.workers.dev';
 
     const POLL_INTERVAL_MS = 7000;
     const MAX_TRAIL_POINTS = 45;
 
-    // Flightradar24 스타일 공항 위치 DB (국내 15개 전 공항 + 주요 인접 해외공항)
     const AIRPORTS_DB = {
       ICN: { name: '인천국제공항', lat: 37.4602, lon: 126.4407, tier: 'hub', zoom: 13 },
       GMP: { name: '김포국제공항', lat: 37.5583, lon: 126.7906, tier: 'hub', zoom: 14 },
@@ -358,7 +313,6 @@
       YNY: { name: '양양국제공항', lat: 38.0613, lon: 128.6692, tier: 'kr',  zoom: 14 },
       KUV: { name: '군산공항',     lat: 35.9038, lon: 126.6158, tier: 'kr',  zoom: 14 },
       WJU: { name: '원주공항',     lat: 37.4381, lon: 127.9604, tier: 'kr',  zoom: 14 },
-      // 주요 국제선 상대 공항 (노선선 및 핀 표시용)
       HND: { name: '도쿄 하네다',  lat: 35.5494, lon: 139.7798, tier: 'intl', zoom: 13 },
       NRT: { name: '도쿄 나리타',  lat: 35.7720, lon: 140.3929, tier: 'intl', zoom: 13 },
       KIX: { name: '오사카 간사이',lat: 34.4347, lon: 135.2440, tier: 'intl', zoom: 13 },
@@ -392,7 +346,6 @@
 
     const KR_SET = new Set(['ICN','GMP','CJU','PUS','CJJ','TAE','KWJ','RSU','USN','KPO','HIN','MWX','YNY','KUV','WJU']);
 
-    // 줌 14 이상에서만 깔끔하게 표시되는 활주로 시단(Threshold) 미니 배지 (기존 지저분한 노란 툴팁 대체)
     const RUNWAY_THRESHOLDS = [
       { lat: 37.4758, lon: 126.4135, label: '16R' }, { lat: 37.4452, lon: 126.4322, label: '34L' },
       { lat: 37.4775, lon: 126.4178, label: '16L' }, { lat: 37.4468, lon: 126.4365, label: '34R' },
@@ -417,16 +370,9 @@
     const trailsMap = new Map();
     const clientRouteMap = new Map();
 
-    function getWorkerUrl() {
-      const saved = (localStorage.getItem('kradar_worker_url') || '').trim();
-      return (saved || DEFAULT_WORKER_URL || '').replace(/\/+$/, '');
-    }
-
-    // 지도 초기화
     const map = L.map('map', { center: [35.95, 127.45], zoom: 7, zoomControl: false, preferCanvas: true });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    // CartoDB Dark Matter: 실제 활주로·유도로·터미널 폴리곤을 줌 20까지 정밀하게 다크 테마로 렌더링
     const cartoDarkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO'
     }).addTo(map);
@@ -445,7 +391,6 @@
       else cartoDarkLayer.addTo(map);
     }
 
-    // 레이어 구성
     const runwayThresholdLayer = L.layerGroup();
     RUNWAY_THRESHOLDS.forEach((r) => {
       L.marker([r.lat, r.lon], {
@@ -463,7 +408,6 @@
       return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    // Flightradar24 스타일 공항 위치 마커 렌더링 (줌 레벨 연동)
     function renderAirportPins() {
       airportPinsLayer.clearLayers();
       const z = map.getZoom();
@@ -471,7 +415,6 @@
       for (const [iata, info] of Object.entries(AIRPORTS_DB)) {
         if (info.tier === 'kr' && z < 7) continue;
         if (info.tier === 'intl' && z < 6) continue;
-        // 공항 내부 활주로까지 확대한 경우(줌 14 이상) 공항 중앙 핀이 활주로를 가리지 않도록 숨김
         if (z >= 14) continue;
 
         const cls = info.tier === 'hub' ? 'apt-pin' : (info.tier === 'kr' ? 'apt-pin minor' : 'apt-pin overseas');
@@ -515,10 +458,7 @@
           </div>
         </div>
       `;
-      L.popup({ closeButton: true, offset: [0, -6] })
-        .setLatLng([info.lat, info.lon])
-        .setContent(html)
-        .openOn(map);
+      L.popup({ closeButton: true, offset: [0, -6] }).setLatLng([info.lat, info.lon]).setContent(html).openOn(map);
     }
 
     window.zoomToAirport = function(iata) {
@@ -548,7 +488,6 @@
       applyFiltersAndRender();
     });
 
-    // 줌 반응형 항공기 아이콘 빌더 (문제 4 해결)
     function buildAircraftIcon(ac, color, routeSub, isSelected, zoom, labelMode) {
       const size = zoom <= 7 ? 18 : (zoom <= 10 ? 22 : (zoom <= 13 ? 26 : 30));
       const hideLabel = !isSelected && (labelMode === 'hover' || (labelMode === 'auto' && zoom < 9));
@@ -558,7 +497,7 @@
         const html = `
           <div class="ac-wrap${isSelected ? ' selected' : ''}${zoom < 12 && !isSelected ? ' hide-label' : ''}" style="width:20px;height:20px;">
             <div class="ac-label">${escapeHtml(ac.flight)}${routeHtml}</div>
-            <div class="stand-marker-dot" title="주기장 대기 (ADS-B OFF)"></div>
+            <div class="stand-marker-dot" title="게이트/주기장 대기 (ADS-B OFF)"></div>
           </div>
         `;
         return L.divIcon({ html, className: 'ac-div-icon', iconSize: [20, 20], iconAnchor: [10, 10] });
@@ -577,31 +516,22 @@
       return L.divIcon({ html, className: 'ac-div-icon', iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
     }
 
-    // =====================================================================
-    // 데이터 수신 (Cloudflare Worker 우선 -> 미설정 시 OpenSky 직접 수신 폴백)
-    // =====================================================================
     async function fetchRadarData(force = false) {
       if (isFetching) return;
       isFetching = true;
       setStatusDot('amber');
 
-      const workerUrl = getWorkerUrl();
       try {
-        if (workerUrl) {
-          const res = await fetch(`${workerUrl}/api/radar${force ? '?force=1' : ''}`);
-          const data = await res.json();
-          if (!data || !data.ok) throw new Error((data && data.error) || 'Worker 응답 오류');
+        const res = await fetch(`${WORKER_URL}/api/radar${force ? '?force=1' : ''}`);
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Worker 응답 오류');
 
-          allAircraft = Array.isArray(data.aircraft) ? data.aircraft : [];
-          allApronItems = Array.isArray(data.apronItems) ? data.apronItems : [];
-          allIcnHallItems = Array.isArray(data.icnHallItems) ? data.icnHallItems : [];
-          updateApiStatusBadges(data.apiStatus || {}, data.adsbSource || 'Worker');
-          triggerBackgroundEnrich(allAircraft, workerUrl);
-        } else {
-          // Worker 미연결 시에도 지도가 즉시 동작하도록 OpenSky CORS 공개 API 폴백
-          await fetchOpenSkyFallback();
-        }
+        allAircraft = Array.isArray(data.aircraft) ? data.aircraft : [];
+        allApronItems = Array.isArray(data.apronItems) ? data.apronItems : [];
+        allIcnHallItems = Array.isArray(data.icnHallItems) ? data.icnHallItems : [];
 
+        updateApiStatusBadges(data.apiStatus || {}, data.adsbSource || 'Worker');
+        triggerBackgroundEnrich(allAircraft);
         recordTrails(allAircraft);
         renderAirportPins();
         applyFiltersAndRender();
@@ -611,79 +541,14 @@
         setStatusDot('emerald');
       } catch (err) {
         setStatusDot('rose');
-        document.getElementById('last-updated').textContent = `오류: ${err.message}`;
+        document.getElementById('last-updated').textContent = `통신오류: ${err.message}`;
       } finally {
         isFetching = false;
         scheduleNextPoll();
       }
     }
 
-    const FALLBACK_ICAO_TO_IATA = { KAL:'KE', AAR:'OZ', JJA:'7C', JNA:'LJ', TWB:'TW', ABL:'BX', ASV:'RS', ESR:'ZE', EOK:'RF', APZ:'YP', AIH:'KJ', JAL:'JL', ANA:'NH', CPA:'CX', CCA:'CA', CES:'MU', CSN:'CZ', SIA:'SQ', THA:'TG', HVN:'VN', VJC:'VJ', CAL:'CI', EVA:'BR', UAL:'UA', DAL:'DL', AAL:'AA', DLH:'LH', AFR:'AF', KLM:'KL', UPS:'5X', FDX:'FX' };
-
-    async function fetchOpenSkyFallback() {
-      const res = await fetch('https://opensky-network.org/api/states/all?lamin=31.0&lomin=122.0&lamax=39.5&lomax=133.5');
-      if (!res.ok) throw new Error(`기본 ADS-B(OpenSky) 제한 HTTP ${res.status} - ⚙서버에 Worker URL을 연결하세요`);
-      const json = await res.json();
-      const states = json.states || [];
-      allAircraft = states.map((s) => {
-        const rawCs = String(s[1] || '').trim().toUpperCase();
-        const m = rawCs.match(/^([A-Z]{3})0*([1-9]\d*[A-Z]?)$/);
-        const flight = m ? `${FALLBACK_ICAO_TO_IATA[m[1]] || m[1]}${m[2]}` : (rawCs || String(s[0]).toUpperCase());
-        const isGround = Boolean(s[8]);
-        const isIntl = s[2] && s[2] !== 'Republic of Korea';
-        return {
-          hex: String(s[0] || '').toLowerCase(),
-          flight,
-          queryCs: rawCs,
-          reg: '-',
-          type: s[2] || '-',
-          lat: s[6],
-          lon: s[5],
-          alt: isGround ? 0 : (typeof s[7] === 'number' ? Math.round(s[7] * 3.28084) : null),
-          isGround,
-          isVirtualStand: false,
-          groundAirport: '',
-          gs: typeof s[9] === 'number' ? Math.round(s[9] * 1.94384) : 0,
-          track: typeof s[10] === 'number' ? Math.round(s[10]) : 0,
-          origin: '-',
-          dest: '-',
-          isIntl,
-          stand: '-',
-          gate: '-',
-          status: isGround ? '지상이동' : '순항',
-          schedTime: '',
-          src: 'OpenSky(직접수신)',
-          needsEnrich: Boolean(rawCs),
-        };
-      }).filter((a) => typeof a.lat === 'number' && typeof a.lon === 'number');
-
-      updateApiStatusBadges({}, 'OpenSky 폴백 (⚙서버에서 Worker 연결 시 공공데이터·국제선 노선 활성화)');
-      triggerDirectAdsbdbEnrich(allAircraft);
-    }
-
-    async function triggerDirectAdsbdbEnrich(list) {
-      if (isEnriching) return;
-      const targets = list.filter((a) => a.queryCs && !clientRouteMap.has(a.flight)).slice(0, 8);
-      if (targets.length === 0) return;
-      isEnriching = true;
-      await Promise.all(targets.map(async (t) => {
-        try {
-          const r = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(t.queryCs)}`);
-          if (!r.ok) return;
-          const j = await r.json();
-          const fr = j && j.response && j.response.flightroute;
-          if (fr && fr.origin && fr.destination) {
-            const origin = fr.origin.iata_code || fr.origin.icao_code || '-';
-            const dest = fr.destination.iata_code || fr.destination.icao_code || '-';
-            clientRouteMap.set(t.flight, { origin, dest, src: 'ADSBDB' });
-          }
-        } catch (_) {}
-      }));
-      isEnriching = false;
-      applyFiltersAndRender();
-    }
-
-    async function triggerBackgroundEnrich(list, workerUrl) {
+    async function triggerBackgroundEnrich(list) {
       if (isEnriching) return;
       const targets = list
         .filter((ac) => ac.needsEnrich && !clientRouteMap.has(ac.flight))
@@ -692,7 +557,7 @@
       if (targets.length === 0) return;
       isEnriching = true;
       try {
-        const res = await fetch(`${workerUrl}/api/enrich`, {
+        const res = await fetch(`${WORKER_URL}/api/enrich`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ planes: targets }),
@@ -710,10 +575,7 @@
     }
 
     function updateApiStatusBadges(st, sourceName) {
-      const hasSt = Object.keys(st).length > 0;
-      const txt = hasSt
-        ? `[${sourceName}] ICN:${st.ICN || '-'} · GMP:${st.GMP || '-'} · CJU:${st.CJU || '-'} · PUS:${st.PUS || '-'}`
-        : sourceName;
+      const txt = `[${sourceName}] ICN:${st.ICN || '-'} · GMP:${st.GMP || '-'} · CJU:${st.CJU || '-'} · PUS:${st.PUS || '-'}`;
       document.getElementById('api-badges').textContent = txt;
       document.getElementById('apron-api-summary').textContent = txt;
     }
@@ -731,9 +593,6 @@
       });
     }
 
-    // =====================================================================
-    // 필터링 및 FlightRadar 스타일 렌더링
-    // =====================================================================
     function applyFiltersAndRender() {
       const airport = document.getElementById('filter-airport').value;
       const dir = document.getElementById('filter-dir').value;
@@ -755,7 +614,7 @@
         if (groundOnly && !ac.isGround) return false;
 
         if (search) {
-          const hay = `${ac.flight} ${ac.origin} ${ac.dest} ${ac.stand} ${ac.gate} ${ac.reg}`.toUpperCase();
+          const hay = `${ac.flight} ${ac.origin} ${ac.dest} ${ac.originName || ''} ${ac.destName || ''} ${ac.stand} ${ac.gate} ${ac.reg}`.toUpperCase();
           if (!hay.includes(search)) return false;
         }
 
@@ -791,16 +650,12 @@
         if (ac.isGround) color = '#34d399';
         else if (airport !== 'ALL' && airport !== 'INTL' && airport !== 'DOM') {
           color = ac.dest === airport ? '#38bdf8' : '#fbbf24';
-        } else if (KR_SET.has(ac.dest) && !KR_SET.has(ac.origin) && ac.origin !== '-') {
-          color = '#38bdf8'; // 국제선 도착
-        } else if (KR_SET.has(ac.origin) && !KR_SET.has(ac.dest) && ac.dest !== '-') {
-          color = '#fbbf24'; // 국제선 출발
         } else if (KR_SET.has(ac.dest)) {
           color = '#38bdf8';
         } else if (KR_SET.has(ac.origin)) {
           color = '#fbbf24';
         } else if (ac.isIntl) {
-          color = '#a78bfa'; // 상공 통과 국제항로
+          color = '#a78bfa';
         }
 
         let routeSub = '';
@@ -853,7 +708,6 @@
       }
     }
 
-    // 선택한 항공기의 출발공항 -> 현재위치(실선 항적) -> 도착공항(점선 예정항로) 표시
     function renderSelectedFlightArcs(ac) {
       selectedRouteGroup.clearLayers();
       const curPt = [Number(ac.lat), Number(ac.lon)];
@@ -913,18 +767,27 @@
       intlEl.textContent = ac.isIntl ? '국제선' : '국내선';
       intlEl.style.background = ac.isIntl ? '#1e1b4b' : '#064e3b';
       intlEl.style.color = ac.isIntl ? '#a5b4fc' : '#6ee7b7';
-      intlEl.style.borderColor = ac.isIntl ? '#6366f1' : '#10b981';
+      intlEl.style.border = ac.isIntl ? '1px solid #6366f1' : '1px solid #10b981';
 
       document.getElementById('d-sub').textContent = `${ac.type || '-'} · 등록기호 ${ac.reg || '-'}`;
       document.getElementById('d-origin').textContent = ac.origin || '-';
       document.getElementById('d-dest').textContent = ac.dest || '-';
-      document.getElementById('d-origin-name').textContent = (AIRPORTS_DB[ac.origin] && AIRPORTS_DB[ac.origin].name) || '출발공항';
-      document.getElementById('d-dest-name').textContent = (AIRPORTS_DB[ac.dest] && AIRPORTS_DB[ac.dest].name) || '도착공항';
+      document.getElementById('d-origin-name').textContent = ac.originName || (AIRPORTS_DB[ac.origin] && AIRPORTS_DB[ac.origin].name) || '출발공항';
+      document.getElementById('d-dest-name').textContent = ac.destName || (AIRPORTS_DB[ac.dest] && AIRPORTS_DB[ac.dest].name) || '도착공항';
       document.getElementById('d-stand').textContent = ac.stand || '-';
       document.getElementById('d-gate').textContent = ac.gate || '-';
       document.getElementById('d-status').textContent = ac.status || '-';
+
+      const extraRow = document.getElementById('d-extra-row');
+      if (ac.extraInfo) {
+        extraRow.classList.remove('hidden');
+        document.getElementById('d-extra').textContent = ac.extraInfo;
+      } else {
+        extraRow.classList.add('hidden');
+      }
+
       document.getElementById('d-time').textContent = ac.schedTime || '-';
-      document.getElementById('d-alt').textContent = ac.isGround ? (ac.isVirtualStand ? 'STAND (주기장)' : 'GROUND (지상/활주로)') : `${ac.alt != null ? ac.alt.toLocaleString() : '-'} ft`;
+      document.getElementById('d-alt').textContent = ac.isGround ? (ac.isVirtualStand ? 'GATE (게이트 대기)' : 'GROUND (지상/활주로)') : `${ac.alt != null ? ac.alt.toLocaleString() : '-'} ft`;
       document.getElementById('d-gs').textContent = `${ac.gs || 0} kt`;
       document.getElementById('d-track').textContent = ac.isVirtualStand ? '-' : `${Math.round(ac.track || 0)}°`;
       document.getElementById('d-hex').textContent = ac.isVirtualStand ? 'ADS-B OFF' : (ac.hex || '-');
@@ -957,7 +820,6 @@
       else if (AIRPORTS_DB[key]) map.flyTo([AIRPORTS_DB[key].lat, AIRPORTS_DB[key].lon], AIRPORTS_DB[key].zoom || 14, { duration: 0.9 });
     }
 
-    // 좌측 현황판
     function toggleApronBoard() {
       document.getElementById('apron-board').classList.toggle('hidden');
       renderApronBoard();
@@ -1001,31 +863,32 @@
       const items = allApronItems.filter((it) => {
         if (currentApronTab !== 'ALL' && it.stationIata !== currentApronTab) return false;
         if (search) {
-          const hay = `${it.flight} ${it.origin} ${it.dest} ${it.stand} ${it.gate}`.toUpperCase();
+          const hay = `${it.flight} ${it.origin} ${it.dest} ${it.originName || ''} ${it.destName || ''} ${it.stand} ${it.gate}`.toUpperCase();
           if (!hay.includes(search)) return false;
         }
         return true;
       });
 
       if (items.length === 0) {
-        box.innerHTML = `<div style="padding:18px; text-align:center; color:#94a3b8;">표시할 운항·주기장 데이터가 없습니다.<br/><span style="font-size:11px;">(⚙서버 버튼에서 Cloudflare Worker 연결을 확인하세요)</span></div>`;
+        box.innerHTML = `<div style="padding:18px; text-align:center; color:#94a3b8;">표시할 운항·게이트 항목이 없습니다.</div>`;
         return;
       }
 
-      box.innerHTML = items.slice(0, 250).map((it) => {
+      box.innerHTML = items.slice(0, 300).map((it) => {
         const matchedHex = it.trackedHex || hexLookup.get(it.flight) || '';
         const isLive = matchedHex && !matchedHex.startsWith('stand_');
         const badge = isLive
-          ? `<span style="padding:2px 6px; border-radius:4px; background:rgba(6,78,59,0.85); color:#6ee7b7; border:1px solid #10b981; font-size:10px;">레이더 추적중</span>`
-          : (matchedHex ? `<span style="padding:2px 6px; border-radius:4px; background:rgba(30,41,59,0.9); color:#38bdf8; border:1px solid #0284c7; font-size:10px;">주기장 표시중</span>`
-                        : `<span style="padding:2px 6px; border-radius:4px; background:#1e293b; color:#94a3b8; font-size:10px;">대기/예정</span>`);
+          ? `<span style="padding:2px 6px; border-radius:4px; background:rgba(6,78,59,0.85); color:#6ee7b7; border:1px solid #10b981; font-size:10px;">레이더 포착</span>`
+          : (matchedHex ? `<span style="padding:2px 6px; border-radius:4px; background:rgba(30,41,59,0.9); color:#38bdf8; border:1px solid #0284c7; font-size:10px;">터미널 표시</span>`
+                        : `<span style="padding:2px 6px; border-radius:4px; background:#1e293b; color:#94a3b8; font-size:10px;">예정/대기</span>`);
         const clickFn = matchedHex
           ? `selectAircraftByHex('${escapeHtml(matchedHex)}', true)`
           : `flyToPreset('${escapeHtml(it.stationIata)}')`;
-        const standTxt = it.stand !== '-' ? `Spot ${escapeHtml(it.stand)}` : (it.gate !== '-' ? `Gate ${escapeHtml(it.gate)}` : '미배정');
+        const locTxt = it.stand !== '-' ? `Spot ${escapeHtml(it.stand)}` : (it.gate !== '-' ? escapeHtml(it.gate) : '미배정');
         const dirTxt = it.io === 'DEP'
           ? `<span style="color:#fbbf24; font-weight:700;">출발</span>`
           : `<span style="color:#38bdf8; font-weight:700;">도착</span>`;
+        const cityHint = it.io === 'DEP' ? (it.destName || '') : (it.originName || '');
 
         return `
           <div class="apron-row" onclick="${clickFn}">
@@ -1034,33 +897,19 @@
                 <span style="padding:1px 5px; border-radius:4px; background:#1e293b; font-family:monospace; font-size:10px;">${escapeHtml(it.stationIata)}</span>
                 <strong style="color:#f8fafc;">${escapeHtml(it.flight)}</strong>
                 ${dirTxt}
+                ${cityHint ? `<span style="font-size:10.5px; color:#67e8f9;">(${escapeHtml(cityHint)})</span>` : ''}
               </div>
               <div style="font-size:11px; color:#94a3b8; margin-top:3px;">
                 ${escapeHtml(it.origin)} → ${escapeHtml(it.dest)} · ${escapeHtml(it.time || '-')} · ${escapeHtml(it.status)}
               </div>
             </div>
             <div style="text-align:right; flex-shrink:0;">
-              <div style="font-weight:700; color:#34d399;">${standTxt}</div>
+              <div style="font-weight:700; color:#34d399;">${locTxt}</div>
               <div style="margin-top:3px;">${badge}</div>
             </div>
           </div>
         `;
       }).join('');
-    }
-
-    // 서버 설정 모달 제어
-    function openServerModal() {
-      document.getElementById('worker-url-input').value = getWorkerUrl();
-      document.getElementById('server-modal').classList.remove('hidden');
-    }
-    function closeServerModal() {
-      document.getElementById('server-modal').classList.add('hidden');
-    }
-    function saveWorkerUrl() {
-      const val = document.getElementById('worker-url-input').value.trim().replace(/\/+$/, '');
-      localStorage.setItem('kradar_worker_url', val);
-      closeServerModal();
-      manualRefresh(true);
     }
 
     function scheduleNextPoll() {
