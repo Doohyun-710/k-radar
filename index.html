@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>K-RADAR v8.0 3D Globe 실시간 항공 관제</title>
+  <title>K-RADAR v8.1 3D Globe 실시간 항공 관제</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
   <style>
@@ -25,7 +25,7 @@
       background: transparent; z-index: 1;
     }
 
-    /* 지구본 반대편(수평선 뒤)으로 넘어간 HTML 마커 완벽 숨김 */
+    /* 지구본 반대편(수평선 뒤)으로 넘어간 HTML 마커 자동 은폐 */
     .maplibregl-marker-covered,
     .maplibregl-marker-occluded {
       opacity: 0 !important;
@@ -56,6 +56,7 @@
     button { cursor: pointer; transition: all 0.15s; }
     button:hover { background: #334155; }
     .chk-label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+    .chk-smooth { border-color: #0ea5e9; background: rgba(12, 74, 110, 0.45); color: #e0f2fe; }
     .btn-apron { background: rgba(6, 78, 59, 0.88); border-color: #10b981; color: #a7f3d0; font-weight: 600; }
     .btn-apron:hover { background: rgba(6, 95, 70, 1); }
     .btn-globe { background: rgba(30, 58, 138, 0.88); border-color: #3b82f6; color: #dbeafe; font-weight: 700; }
@@ -96,7 +97,16 @@
     }
     .route-code { font-size: 20px; font-weight: 800; color: #f8fafc; font-family: monospace; }
     .route-city { font-size: 10.5px; color: #94a3b8; margin-top: 2px; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #1e293b; padding: 9px; border-radius: 8px; margin-bottom: 10px; font-size: 12px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #1e293b; padding: 9px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; }
+    .btn-follow {
+      width: 100%; margin-bottom: 9px; padding: 7px 10px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; color: #7dd3fc;
+      border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-follow.active {
+      background: #0284c7; border-color: #bae6fd; color: #fff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
     .kv-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3.5px 0; border-bottom: 1px dashed rgba(51,65,85,0.45); }
     .muted { color: #94a3b8; }
 
@@ -204,13 +214,18 @@
       <span>게이트 대기기체</span>
     </label>
 
+    <label class="chk-label chk-smooth" title="대지속도(GS)와 기수(Track) 기반으로 폴링 사이 항공기를 실시간 부드럽게 이동시킵니다">
+      <input id="smooth-motion" type="checkbox" checked />
+      <span>✨ 실시간기동</span>
+    </label>
+
     <select id="label-mode" title="항공기 편명 라벨 표시 방식">
       <option value="auto">라벨: 자동(겹침방지)</option>
       <option value="all">라벨: 전체표시</option>
       <option value="hover">라벨: 마우스오버</option>
     </select>
 
-    <input id="filter-search" type="text" placeholder="편명(KE85)·공항(JFK)·게이트" style="width: 152px;" />
+    <input id="filter-search" type="text" placeholder="편명(KE85)·공항(JFK)·게이트" style="width: 148px;" />
 
     <button class="btn-apron" onclick="toggleApronBoard()">운항·게이트 현황판</button>
 
@@ -288,6 +303,10 @@
       <div><span class="muted" style="display:block; font-size:11px;">터미널 / 게이트</span><strong id="d-gate" style="color:#fcd34d; font-size:13px;">-</strong></div>
     </div>
 
+    <button id="btn-follow-cam" class="btn-follow" onclick="toggleFollowCam()" title="카메라가 이동하는 항공기를 실시간으로 따라갑니다 (지도 드래그 시 자동 해제)">
+      🎯 기체 시점 자동 추적
+    </button>
+
     <div>
       <div class="kv-row"><span class="muted">운항 현황</span><strong id="d-status">-</strong></div>
       <div id="d-extra-row" class="kv-row hidden"><span class="muted">카운터 / 수하물</span><span id="d-extra" style="color:#bae6fd;">-</span></div>
@@ -317,9 +336,10 @@
   <script>
     const WORKER_URL = 'https://k-radar-api.dh1004222.workers.dev';
     const POLL_INTERVAL_MS = 7000;
+    const ANIM_FRAME_INTERVAL_MS = 33; // 약 30fps WebGL 실시간 보간 갱신
     const MAX_TRAIL_POINTS = 50;
 
-    // 국내 15개 전 공항 + 전 세계 주요 직항 허브 공항 좌표 (3D 지구본 대권항로 곡선 및 핀 렌더링용)
+    // 국내 15개 전 공항 + 전 세계 주요 직항 허브 공항 좌표
     const AIRPORTS_DB = {
       ICN: { name: '인천국제공항', lat: 37.4602, lon: 126.4407, tier: 'hub', zoom: 13.3 },
       GMP: { name: '김포국제공항', lat: 37.5583, lon: 126.7906, tier: 'hub', zoom: 14.2 },
@@ -336,7 +356,6 @@
       YNY: { name: '양양국제공항', lat: 38.0613, lon: 128.6692, tier: 'kr',  zoom: 14 },
       KUV: { name: '군산공항',     lat: 35.9038, lon: 126.6158, tier: 'kr',  zoom: 14 },
       WJU: { name: '원주공항',     lat: 37.4381, lon: 127.9604, tier: 'kr',  zoom: 14 },
-      // 일본·중국·대만·몽골
       HND: { name: '도쿄 하네다',  lat: 35.5494, lon: 139.7798, tier: 'intl', globalHub: true, zoom: 13 },
       NRT: { name: '도쿄 나리타',  lat: 35.7720, lon: 140.3929, tier: 'intl', globalHub: true, zoom: 13 },
       KIX: { name: '오사카 간사이',lat: 34.4347, lon: 135.2440, tier: 'intl', zoom: 13 },
@@ -359,7 +378,6 @@
       HKG: { name: '홍콩 첵랍콕',  lat: 22.3080, lon: 113.9185, tier: 'intl', globalHub: true, zoom: 13 },
       MFM: { name: '마카오',       lat: 22.1496, lon: 113.5915, tier: 'intl', zoom: 13 },
       ULN: { name: '울란바토르',   lat: 47.6469, lon: 106.8197, tier: 'intl', zoom: 13 },
-      // 동남아·대양주
       BKK: { name: '방콕 수완나품',lat: 13.6900, lon: 100.7501, tier: 'intl', globalHub: true, zoom: 13 },
       DMK: { name: '방콕 돈므앙',  lat: 13.9126, lon: 100.6068, tier: 'intl', zoom: 13 },
       CNX: { name: '치앙마이',     lat: 18.7668, lon: 98.9626,  tier: 'intl', zoom: 13 },
@@ -383,7 +401,6 @@
       MEL: { name: '멜버른',       lat: -37.6690,lon: 144.8410, tier: 'intl', zoom: 13 },
       BNE: { name: '브리즈번',     lat: -27.3842,lon: 153.1175, tier: 'intl', zoom: 13 },
       AKL: { name: '오클랜드',     lat: -37.0082,lon: 174.7850, tier: 'intl', zoom: 13 },
-      // 미주·유럽·중동·중앙아시아
       LAX: { name: '로스앤젤레스', lat: 33.9416, lon: -118.4085, tier: 'intl', globalHub: true, zoom: 13 },
       SFO: { name: '샌프란시스코', lat: 37.6213, lon: -122.3790, tier: 'intl', globalHub: true, zoom: 13 },
       SEA: { name: '시애틀',       lat: 47.4502, lon: -122.3088, tier: 'intl', zoom: 13 },
@@ -470,7 +487,7 @@
     window.addEventListener('resize', drawStarfield);
 
     // =====================================================================
-    // [MapLibre GL JS v5 3D 지구본 스타일 빌더 (무인증 / CARTO 완전 배제)]
+    // [MapLibre GL JS v5 3D 지구본 스타일 빌더]
     // =====================================================================
     let isGlobeMode = true;
     let currentBasemap = 'satHybrid';
@@ -569,7 +586,7 @@
       container: 'map',
       style: getMapStyleConfig('satHybrid'),
       center: [127.45, 35.6],
-      zoom: 5.3, // 초기 접속 시 한반도와 둥근 지구 지평선·대기권이 동시에 보이는 뷰
+      zoom: 5.3,
       minZoom: 1.1,
       maxZoom: 18.5,
       pitch: 0,
@@ -582,7 +599,7 @@
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
     // =====================================================================
-    // [고해상도 항공기 실루엣 스프라이트 생성 및 WebGL 레이어 구성]
+    // [고해상도 항공기 스프라이트 및 WebGL 레이어 구성]
     // =====================================================================
     const JET_SVG_PATH = 'M16 1.8 C17.1 1.8 17.8 3.2 17.8 5.2 L17.8 11.2 L29.2 17.8 L29.2 20.2 L17.8 16.8 L17.4 24.8 L22.2 28.2 L22.2 30.0 L16 28.3 L9.8 30.0 L9.8 28.2 L14.6 24.8 L14.2 16.8 L2.8 20.2 L2.8 17.8 L14.2 11.2 L14.2 5.2 C14.2 3.2 14.9 1.8 16 1.8 Z';
 
@@ -667,7 +684,6 @@
 
       registerRadarSprites();
 
-      // 다크 벡터 모드일 때 공항 여객터미널 3D 입체 건물 활성화
       const st = map.getStyle();
       if (st && st.sources && st.sources.openmaptiles && !map.getLayer('kradar-3d-buildings')) {
         try {
@@ -687,7 +703,6 @@
         } catch (_) {}
       }
 
-      // 1) 선택 항공기 대권항로(Great-Circle) 곡선 소스/레이어
       if (!map.getSource('route-arcs-src')) {
         map.addSource('route-arcs-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       }
@@ -705,7 +720,6 @@
         });
       }
 
-      // 2) 선택 항공기 실시간 이동 항적(Trail) 실선
       if (!map.getSource('trail-src')) {
         map.addSource('trail-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       }
@@ -722,7 +736,6 @@
         });
       }
 
-      // 3) 활주로 번호 배지 (줌 14 이상)
       if (!map.getSource('rwy-src')) {
         map.addSource('rwy-src', {
           type: 'geojson',
@@ -756,7 +769,6 @@
         });
       }
 
-      // 4) 항공기 실루엣 WebGL 레이어 (지구 곡면 밀착 + 진북 기수 정렬)
       if (!map.getSource('aircraft-src')) {
         map.addSource('aircraft-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       }
@@ -778,7 +790,6 @@
         });
       }
 
-      // 5) 항공기 편명 라벨 WebGL 레이어 (겹침 자동 방지 지원)
       if (!map.getLayer('aircraft-labels-layer')) {
         map.addLayer({
           id: 'aircraft-labels-layer',
@@ -836,23 +847,212 @@
     });
 
     // =====================================================================
-    // [상태 변수 및 공항 핀(3D 수평선 뒤 자동 은폐) 관리]
+    // [상태 변수 및 실시간 추측항법(Dead-Reckoning) 보간 엔진]
     // =====================================================================
     let allAircraft = [];
     let allApronItems = [];
     let allIcnHallItems = [];
+    let renderedFeatures = []; // 필터링 완료된 WebGL Feature 배열 (매 프레임 좌표만 고속 갱신)
     let currentApronTab = 'ALL';
     let selectedHex = null;
+    let hoveredHex = null;
+    let isFollowingSelected = false;
     let isFetching = false;
     let isEnriching = false;
     let pollTimer = null;
+    let enrichRetryTimer = null;
     let activePopup = null;
+    let lastAnimFrameMs = 0;
+    let lastArcUpdateMs = 0;
 
-    const trailsMap = new Map();
-    const clientRouteMap = new Map();
+    const motionMap = new Map();      // hex -> 실시간 위치·속도·기수 보간 상태
+    const trailsMap = new Map();      // hex -> 과거 항적 좌표 배열
+    const clientRouteMap = new Map(); // flight -> 백그라운드 보강된 노선
+    const attemptedEnrichSet = new Set();
     const airportPinMarkers = new Map();
 
-    // 선택 및 마우스 호버 항공기 전용 선명한 HTML 콜아웃 배지
+    // 최단 회전 각도 오프셋 계산 (-180 ~ +180)
+    function signedAngleOffset(currentDeg, targetDeg) {
+      let d = (currentDeg - targetDeg) % 360;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      return d;
+    }
+
+    // 특정 시각(nowPerf) 기준 항공기의 부드러운 보간 위경도·기수 산출
+    function evaluateMotionState(st, nowPerf) {
+      const smoothOn = document.getElementById('smooth-motion').checked;
+      if (!smoothOn || st.isVirtualStand) {
+        st.dispLon = st.anchorLon;
+        st.dispLat = st.anchorLat;
+        st.dispTrack = st.isVirtualStand ? 0 : st.track;
+        return st;
+      }
+
+      const elapsedSec = Math.max(0, (nowPerf - st.anchorTime) / 1000);
+      // 신호 지연 시 과도한 이탈 방지를 위해 지상 10초, 공중 18초까지만 전방 외삽
+      const maxExtrapolateSec = st.isGround ? 10 : 18;
+      const moveSec = Math.min(elapsedSec, maxExtrapolateSec);
+
+      let dLon = 0;
+      let dLat = 0;
+      if (st.gs >= 2) {
+        const distMeters = st.gs * 0.514444 * moveSec; // 1 kt = 0.514444 m/s
+        const trkRad = (st.track * Math.PI) / 180;
+        const latRad = (st.anchorLat * Math.PI) / 180;
+        dLat = (distMeters * Math.cos(trkRad)) / 111320;
+        dLon = (distMeters * Math.sin(trkRad)) / (111320 * Math.max(0.15, Math.cos(latRad)));
+      }
+
+      // 이전 위치와의 오차를 지수 감쇠(τ=1.8s)로 흡수해 폴링 시 점프 현상 제거
+      const posDecay = Math.exp(-elapsedSec / 1.8);
+      const trkDecay = Math.exp(-elapsedSec / 0.9);
+
+      let lon = st.anchorLon + dLon + st.offsetLon * posDecay;
+      if (lon > 180) lon -= 360;
+      if (lon < -180) lon += 360;
+      const lat = Math.max(-85, Math.min(85, st.anchorLat + dLat + st.offsetLat * posDecay));
+      const track = ((st.track + st.offsetTrack * trkDecay) % 360 + 360) % 360;
+
+      st.dispLon = lon;
+      st.dispLat = lat;
+      st.dispTrack = track;
+      return st;
+    }
+
+    // 서버 폴링 수신 시 각 항공기 보간 기준점(Anchor) 무결점 동기화
+    function syncMotionStates(list) {
+      const nowPerf = performance.now();
+      const activeHexes = new Set();
+
+      for (const ac of list) {
+        const lon = Number(ac.lon), lat = Number(ac.lat);
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+        activeHexes.add(ac.hex);
+
+        const gs = Math.max(0, Number(ac.gs) || 0);
+        const track = ((Number(ac.track) || 0) % 360 + 360) % 360;
+
+        if (!motionMap.has(ac.hex)) {
+          motionMap.set(ac.hex, {
+            serverLon: lon,
+            serverLat: lat,
+            anchorLon: lon,
+            anchorLat: lat,
+            anchorTime: nowPerf,
+            offsetLon: 0,
+            offsetLat: 0,
+            gs,
+            track,
+            offsetTrack: 0,
+            isGround: Boolean(ac.isGround),
+            isVirtualStand: Boolean(ac.isVirtualStand),
+            dispLon: lon,
+            dispLat: lat,
+            dispTrack: track,
+          });
+        } else {
+          const st = motionMap.get(ac.hex);
+          evaluateMotionState(st, nowPerf);
+
+          const sameServerPos = Math.abs(st.serverLon - lon) < 1e-6 && Math.abs(st.serverLat - lat) < 1e-6;
+          const ageSec = (nowPerf - st.anchorTime) / 1000;
+
+          // 캐시된 동일 좌표 수신 시 항공기가 뒤로 되돌아가는 현상(Rubber-banding) 차단
+          if (!ac.isVirtualStand && sameServerPos && ageSec < 13 && gs >= 15) {
+            st.gs = gs;
+            st.isGround = Boolean(ac.isGround);
+            if (Math.abs(signedAngleOffset(st.dispTrack, track)) > 1) {
+              st.offsetTrack = signedAngleOffset(st.dispTrack, track);
+              st.track = track;
+            }
+            continue;
+          }
+
+          let diffLon = st.dispLon - lon;
+          if (diffLon > 180) diffLon -= 360;
+          if (diffLon < -180) diffLon += 360;
+          const diffLat = st.dispLat - lat;
+
+          // 장시간 탭 비활성 후 복귀 등 0.4도(약 40km) 이상 차이나면 즉시 위치 동기화
+          const tooFar = Math.hypot(diffLon, diffLat) > 0.4;
+
+          st.serverLon = lon;
+          st.serverLat = lat;
+          st.anchorLon = lon;
+          st.anchorLat = lat;
+          st.anchorTime = nowPerf;
+          st.offsetLon = (tooFar || ac.isVirtualStand) ? 0 : diffLon;
+          st.offsetLat = (tooFar || ac.isVirtualStand) ? 0 : diffLat;
+          st.offsetTrack = (tooFar || ac.isVirtualStand) ? 0 : signedAngleOffset(st.dispTrack, track);
+          st.gs = gs;
+          st.track = track;
+          st.isGround = Boolean(ac.isGround);
+          st.isVirtualStand = Boolean(ac.isVirtualStand);
+        }
+      }
+
+      for (const hex of motionMap.keys()) {
+        if (!activeHexes.has(hex)) motionMap.delete(hex);
+      }
+    }
+
+    // 매 프레임(30fps) WebGL 심볼·항적선·콜아웃·추적 카메라 동기화 루프
+    function animationLoop(nowPerf) {
+      requestAnimationFrame(animationLoop);
+
+      if (document.hidden || !overlayReady) return;
+      if (!document.getElementById('smooth-motion').checked) return;
+      if (nowPerf - lastAnimFrameMs < ANIM_FRAME_INTERVAL_MS) return;
+      lastAnimFrameMs = nowPerf;
+
+      if (renderedFeatures.length === 0) return;
+      const src = map.getSource('aircraft-src');
+      if (!src) return;
+
+      for (let i = 0; i < renderedFeatures.length; i++) {
+        const feat = renderedFeatures[i];
+        const st = motionMap.get(feat.properties.hex);
+        if (!st) continue;
+        evaluateMotionState(st, nowPerf);
+        feat.geometry.coordinates[0] = st.dispLon;
+        feat.geometry.coordinates[1] = st.dispLat;
+        feat.properties.track = st.isVirtualStand ? 0 : Math.round(st.dispTrack);
+      }
+
+      src.setData({ type: 'FeatureCollection', features: renderedFeatures });
+
+      // 호버 중인 항공기 콜아웃 실시간 위치 추적
+      if (hoveredHex && hoveredHex !== selectedHex && !hoverCalloutEl.classList.contains('hidden')) {
+        const hst = motionMap.get(hoveredHex);
+        if (hst) hoverMarker.setLngLat([hst.dispLon, hst.dispLat]);
+      }
+
+      // 선택된 항공기 콜아웃 + 꼬리 항적선 + 대권항로 + 카메라 추적 동기화
+      if (selectedHex) {
+        const sst = motionMap.get(selectedHex);
+        if (sst) {
+          evaluateMotionState(sst, nowPerf);
+          selectedMarker.setLngLat([sst.dispLon, sst.dispLat]);
+          updateLiveTrailTip(sst.dispLon, sst.dispLat);
+
+          if (isFollowingSelected) {
+            map.jumpTo({ center: [sst.dispLon, sst.dispLat] });
+          }
+
+          if (nowPerf - lastArcUpdateMs > 600) {
+            lastArcUpdateMs = nowPerf;
+            const selAc = getEnrichedAircraftList().find((a) => a.hex === selectedHex);
+            if (selAc) renderSelectedFlightArcs(selAc, sst.dispLon, sst.dispLat);
+          }
+        }
+      }
+    }
+    requestAnimationFrame(animationLoop);
+
+    // =====================================================================
+    // [콜아웃 마커, 카메라 추적(Follow Cam), 공항 핀 인터랙션]
+    // =====================================================================
     const hoverCalloutEl = document.createElement('div');
     hoverCalloutEl.className = 'ac-callout hidden';
     const hoverMarker = new maplibregl.Marker({ element: hoverCalloutEl, anchor: 'bottom', opacityWhenCovered: '0' })
@@ -864,6 +1064,35 @@
     const selectedMarker = new maplibregl.Marker({ element: selectedCalloutEl, anchor: 'bottom', opacityWhenCovered: '0' })
       .setLngLat([127.0, 36.0])
       .addTo(map);
+
+    function setFollowCam(enable) {
+      isFollowingSelected = Boolean(enable && selectedHex);
+      const btn = document.getElementById('btn-follow-cam');
+      if (btn) {
+        btn.classList.toggle('active', isFollowingSelected);
+        btn.textContent = isFollowingSelected ? '🎯 기체 시점 추적 중 (드래그 시 해제)' : '🎯 기체 시점 자동 추적';
+      }
+    }
+
+    function toggleFollowCam() {
+      if (!selectedHex) return;
+      setFollowCam(!isFollowingSelected);
+      if (isFollowingSelected) {
+        const st = motionMap.get(selectedHex);
+        if (st) {
+          map.easeTo({
+            center: [st.dispLon, st.dispLat],
+            zoom: Math.max(map.getZoom(), st.isGround ? 14.8 : 10.5),
+            duration: 600,
+          });
+        }
+      }
+    }
+
+    // 사용자가 지도를 직접 드래그하면 카메라 추적 자동 해제
+    map.on('dragstart', () => {
+      if (isFollowingSelected) setFollowCam(false);
+    });
 
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -896,7 +1125,7 @@
       for (const [, entry] of airportPinMarkers.entries()) {
         const { el, info } = entry;
         let show = true;
-        if (z >= 13.8) show = false; // 공항 활주로 확대 시 활주로 가림 방지
+        if (z >= 13.8) show = false;
         else if (info.tier === 'kr' && z < 6.5) show = false;
         else if (info.tier === 'intl' && !info.globalHub && z < 4.5) show = false;
         el.style.display = show ? 'block' : 'none';
@@ -933,6 +1162,7 @@
 
     window.zoomToAirport = function(iata) {
       if (activePopup) activePopup.remove();
+      setFollowCam(false);
       if (AIRPORTS_DB[iata]) {
         map.flyTo({
           center: [AIRPORTS_DB[iata].lon, AIRPORTS_DB[iata].lat],
@@ -960,7 +1190,6 @@
       applyFiltersAndRender();
     });
 
-    // 항공기 클릭 및 마우스 호버 인터랙션
     map.on('click', (e) => {
       if (!overlayReady || !map.getLayer('aircraft-icons-layer')) return;
       const hits = map.queryRenderedFeatures(e.point, { layers: ['aircraft-icons-layer'] });
@@ -979,22 +1208,26 @@
         map.getCanvas().style.cursor = 'pointer';
         const p = hits[0].properties || {};
         if (p.hex === selectedHex) {
+          hoveredHex = null;
           hoverCalloutEl.classList.add('hidden');
           return;
         }
-        const coords = hits[0].geometry.coordinates;
-        const rt = (p.origin && p.origin !== '-' || p.dest && p.dest !== '-') ? `${p.origin}→${p.dest}` : '';
+        hoveredHex = p.hex;
+        const st = motionMap.get(p.hex);
+        const coords = st ? [st.dispLon, st.dispLat] : hits[0].geometry.coordinates;
+        const rt = ((p.origin && p.origin !== '-') || (p.dest && p.dest !== '-')) ? `${p.origin}→${p.dest}` : '';
         hoverCalloutEl.innerHTML = `${escapeHtml(p.flight)}${rt ? `<span class="sub">${escapeHtml(rt)}</span>` : ''}`;
         hoverCalloutEl.classList.remove('hidden');
         hoverMarker.setLngLat(coords);
       } else {
+        hoveredHex = null;
         map.getCanvas().style.cursor = '';
         hoverCalloutEl.classList.add('hidden');
       }
     });
 
     // =====================================================================
-    // [3D 구체 대권항로(Great-Circle Slerp) 계산 — 날짜변경선(±180°) 분할 포함]
+    // [3D 구체 대권항로(Great-Circle Slerp) 계산]
     // =====================================================================
     function buildGreatCircleSegments(lon1, lat1, lon2, lat2, steps = 64) {
       const rad = Math.PI / 180;
@@ -1023,7 +1256,6 @@
         rawPts.push([lon, lat]);
       }
 
-      // 태평양 횡단 노선(ICN -> LAX/JFK 등) 날짜변경선 횡단 시 깔끔한 MultiLineString 분할
       const segments = [];
       let current = [rawPts[0]];
       for (let i = 1; i < rawPts.length; i++) {
@@ -1055,7 +1287,7 @@
     }
 
     // =====================================================================
-    // [Cloudflare Worker 데이터 수신 및 백그라운드 노선 보강]
+    // [Cloudflare Worker 데이터 수신 및 10건 단위 연속 노선 보강]
     // =====================================================================
     async function fetchRadarData(force = false) {
       if (isFetching) return;
@@ -1071,6 +1303,7 @@
         allApronItems = Array.isArray(data.apronItems) ? data.apronItems : [];
         allIcnHallItems = Array.isArray(data.icnHallItems) ? data.icnHallItems : [];
 
+        syncMotionStates(allAircraft);
         updateApiStatusBadges(data.apiStatus || {}, data.adsbSource || 'Worker');
         triggerBackgroundEnrich(allAircraft);
         recordTrails(allAircraft);
@@ -1088,29 +1321,43 @@
       }
     }
 
+    // Worker v7.2의 10대 제한에 맞춰 미확인 노선을 10대씩 순차 보강
     async function triggerBackgroundEnrich(list) {
       if (isEnriching) return;
-      const targets = list
-        .filter((ac) => ac.needsEnrich && !clientRouteMap.has(ac.flight))
-        .slice(0, 25)
-        .map((ac) => ({ flight: ac.flight, queryCs: ac.queryCs, lat: ac.lat, lon: ac.lon, track: ac.track }));
-      if (targets.length === 0) return;
+      const pending = list.filter(
+        (ac) => ac.needsEnrich && !clientRouteMap.has(ac.flight) && !attemptedEnrichSet.has(ac.flight)
+      );
+      if (pending.length === 0) return;
+
+      const batch = pending.slice(0, 10).map((ac) => {
+        attemptedEnrichSet.add(ac.flight);
+        return { flight: ac.flight, queryCs: ac.queryCs, lat: ac.lat, lon: ac.lon, track: ac.track };
+      });
+
       isEnriching = true;
       try {
         const res = await fetch(`${WORKER_URL}/api/enrich`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planes: targets }),
+          body: JSON.stringify({ planes: batch }),
         });
         const data = await res.json();
         if (data && data.ok && data.routes) {
+          let updated = false;
           for (const [flt, rt] of Object.entries(data.routes)) {
-            if (rt && rt.ok) clientRouteMap.set(flt, rt);
+            if (rt && rt.ok) {
+              clientRouteMap.set(flt, rt);
+              updated = true;
+            }
           }
-          applyFiltersAndRender();
+          if (updated) applyFiltersAndRender();
         }
       } catch (_) {} finally {
         isEnriching = false;
+        if (pending.length > 10) {
+          if (enrichRetryTimer) clearTimeout(enrichRetryTimer);
+          enrichRetryTimer = setTimeout(() => triggerBackgroundEnrich(allAircraft), 1500);
+        }
       }
     }
 
@@ -1134,7 +1381,7 @@
     }
 
     // =====================================================================
-    // [필터링 및 3D WebGL 레이어 업데이트]
+    // [필터링 및 3D WebGL 레이어 구성]
     // =====================================================================
     function applyFiltersAndRender() {
       const airport = document.getElementById('filter-airport').value;
@@ -1144,6 +1391,7 @@
       const labelMode = document.getElementById('label-mode').value;
       const search = document.getElementById('filter-search').value.trim().toUpperCase();
       const zoom = map.getZoom();
+      const nowPerf = performance.now();
 
       const enriched = getEnrichedAircraftList();
       const livePlanes = enriched.filter((a) => !a.isVirtualStand);
@@ -1186,7 +1434,6 @@
 
       if (!overlayReady || !map.getSource('aircraft-src')) return;
 
-      // 라벨 표시 모드 반영
       if (map.getLayer('aircraft-labels-layer')) {
         if (labelMode === 'hover') {
           map.setLayoutProperty('aircraft-labels-layer', 'visibility', 'none');
@@ -1196,7 +1443,7 @@
         }
       }
 
-      const features = filtered.map((ac) => {
+      renderedFeatures = filtered.map((ac) => {
         const isSel = selectedHex === ac.hex;
         let icon = 'plane-etc';
         if (ac.isVirtualStand) {
@@ -1221,7 +1468,13 @@
         }
         const badge = ac.stand !== '-' ? `S${ac.stand}` : (ac.gate !== '-' ? ac.gate : '');
         if (label && zoom >= 13.5 && badge) label += ` [${badge}]`;
-        if (isSel) label = ''; // 선택 항공기는 전용 하이라이트 HTML 콜아웃 사용
+        if (isSel) label = '';
+
+        const st = motionMap.get(ac.hex);
+        if (st) evaluateMotionState(st, nowPerf);
+        const dispLon = st ? st.dispLon : Number(ac.lon);
+        const dispLat = st ? st.dispLat : Number(ac.lat);
+        const dispTrk = st ? Math.round(st.dispTrack) : Math.round(Number(ac.track) || 0);
 
         return {
           type: 'Feature',
@@ -1231,43 +1484,47 @@
             origin: ac.origin,
             dest: ac.dest,
             icon,
-            track: ac.isVirtualStand ? 0 : Math.round(Number(ac.track) || 0),
+            track: ac.isVirtualStand ? 0 : dispTrk,
             label,
             sortKey: isSel ? 1000 : (ac.isVirtualStand ? 1 : 50),
           },
           geometry: {
             type: 'Point',
-            coordinates: [Number(ac.lon), Number(ac.lat)],
+            coordinates: [dispLon, dispLat],
           },
         };
       });
 
-      map.getSource('aircraft-src').setData({ type: 'FeatureCollection', features });
+      map.getSource('aircraft-src').setData({ type: 'FeatureCollection', features: renderedFeatures });
 
       if (selectedHex) {
         const cur = enriched.find((a) => a.hex === selectedHex);
         if (cur) {
+          const st = motionMap.get(cur.hex);
+          const lon = st ? st.dispLon : Number(cur.lon);
+          const lat = st ? st.dispLat : Number(cur.lat);
           renderDetailPanel(cur);
-          renderSelectedFlightArcs(cur);
-          updateSelectedCallout(cur);
+          renderSelectedFlightArcs(cur, lon, lat);
+          updateSelectedCallout(cur, lon, lat);
+          updateLiveTrailTip(lon, lat);
         } else {
           selectedCalloutEl.classList.add('hidden');
+          setFollowCam(false);
         }
       }
     }
 
-    function updateSelectedCallout(ac) {
+    function updateSelectedCallout(ac, lon, lat) {
       const rt = (ac.origin !== '-' || ac.dest !== '-') ? `${ac.origin !== '-' ? ac.origin : '?'}→${ac.dest !== '-' ? ac.dest : '?'}` : '';
       const badge = ac.stand !== '-' ? ` [S${ac.stand}]` : (ac.gate !== '-' ? ` [${ac.gate}]` : '');
       selectedCalloutEl.innerHTML = `${escapeHtml(ac.flight)}<span class="sub">${escapeHtml(rt + badge)}</span>`;
       selectedCalloutEl.classList.remove('hidden');
-      selectedMarker.setLngLat([Number(ac.lon), Number(ac.lat)]);
+      selectedMarker.setLngLat([lon, lat]);
     }
 
-    function renderSelectedFlightArcs(ac) {
+    function renderSelectedFlightArcs(ac, curLon, curLat) {
       if (!overlayReady || !map.getSource('route-arcs-src')) return;
       const arcFeatures = [];
-      const curLon = Number(ac.lon), curLat = Number(ac.lat);
 
       if (ac.origin && AIRPORTS_DB[ac.origin]) {
         const o = AIRPORTS_DB[ac.origin];
@@ -1289,9 +1546,17 @@
       map.getSource('route-arcs-src').setData({ type: 'FeatureCollection', features: arcFeatures });
     }
 
-    function updateTrailGeoJson() {
+    // 과거 항적 포인트 + 현재 실시간 보간 중인 기체 꼬리 좌표를 빈틈없이 연결
+    function updateLiveTrailTip(liveLon, liveLat) {
       if (!overlayReady || !map.getSource('trail-src')) return;
-      const coords = selectedHex ? (trailsMap.get(selectedHex) || []) : [];
+      const basePts = selectedHex ? (trailsMap.get(selectedHex) || []) : [];
+      const coords = basePts.slice();
+      if (Number.isFinite(liveLon) && Number.isFinite(liveLat)) {
+        const last = coords[coords.length - 1];
+        if (!last || last[0] !== liveLon || last[1] !== liveLat) {
+          coords.push([liveLon, liveLat]);
+        }
+      }
       const features = coords.length > 1
         ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }]
         : [];
@@ -1305,7 +1570,7 @@
         const lon = Number(ac.lon), lat = Number(ac.lat);
         if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
         activeSet.add(ac.hex);
-        const pt = [lon, lat]; // MapLibre [lon, lat] 순서
+        const pt = [lon, lat];
         if (!trailsMap.has(ac.hex)) {
           trailsMap.set(ac.hex, [pt]);
         } else {
@@ -1318,22 +1583,28 @@
         }
       });
       for (const hex of trailsMap.keys()) { if (!activeSet.has(hex)) trailsMap.delete(hex); }
-      if (selectedHex) updateTrailGeoJson();
     }
 
     function selectAircraftByHex(hex, shouldFly) {
+      if (selectedHex !== hex) setFollowCam(false);
       selectedHex = hex;
       hoverCalloutEl.classList.add('hidden');
       const ac = getEnrichedAircraftList().find((a) => a.hex === hex);
       if (!ac) return;
+
+      const st = motionMap.get(hex);
+      const lon = st ? st.dispLon : Number(ac.lon);
+      const lat = st ? st.dispLat : Number(ac.lat);
+
       renderDetailPanel(ac);
-      renderSelectedFlightArcs(ac);
-      updateTrailGeoJson();
-      updateSelectedCallout(ac);
+      renderSelectedFlightArcs(ac, lon, lat);
+      updateLiveTrailTip(lon, lat);
+      updateSelectedCallout(ac, lon, lat);
       applyFiltersAndRender();
+
       if (shouldFly) {
         map.flyTo({
-          center: [Number(ac.lon), Number(ac.lat)],
+          center: [lon, lat],
           zoom: Math.max(map.getZoom(), ac.isGround ? 14.8 : 10.5),
           pitch: ac.isGround ? 45 : map.getPitch(),
           duration: 1100,
@@ -1349,6 +1620,9 @@
       intlEl.style.background = ac.isIntl ? '#1e1b4b' : '#064e3b';
       intlEl.style.color = ac.isIntl ? '#a5b4fc' : '#6ee7b7';
       intlEl.style.border = ac.isIntl ? '1px solid #6366f1' : '1px solid #10b981';
+
+      const followBtn = document.getElementById('btn-follow-cam');
+      followBtn.classList.toggle('hidden', Boolean(ac.isVirtualStand));
 
       document.getElementById('d-sub').textContent = `${ac.type || '-'} · 등록기호 ${ac.reg || '-'}`;
       document.getElementById('d-origin').textContent = ac.origin || '-';
@@ -1376,6 +1650,7 @@
     }
 
     function closeDetail() {
+      setFollowCam(false);
       selectedHex = null;
       selectedCalloutEl.classList.add('hidden');
       document.getElementById('detail-panel').classList.add('hidden');
@@ -1391,6 +1666,7 @@
       if (AIRPORTS_DB[val] && map.getZoom() >= 11) {
         const c = map.getCenter();
         if (Math.hypot(c.lat - AIRPORTS_DB[val].lat, c.lng - AIRPORTS_DB[val].lon) > 0.3) {
+          setFollowCam(false);
           map.flyTo({ center: [127.45, 35.95], zoom: 6.4, pitch: 0, duration: 900 });
         }
       }
@@ -1398,6 +1674,7 @@
     }
 
     function flyToPreset(key) {
+      setFollowCam(false);
       if (key === 'GLOBE') {
         if (!isGlobeMode) toggleGlobeProjection();
         map.flyTo({ center: [127.5, 32.0], zoom: 2.25, pitch: 0, bearing: 0, duration: 1400 });
@@ -1523,9 +1800,14 @@
       document.getElementById('status-dot').className = cls[color] || 'dot dot-amber';
     }
 
-    ['filter-dir', 'filter-ground', 'show-virtual-stands', 'label-mode', 'filter-search'].forEach((id) => {
+    ['filter-dir', 'filter-ground', 'show-virtual-stands', 'smooth-motion', 'label-mode', 'filter-search'].forEach((id) => {
       document.getElementById(id).addEventListener('input', () => { applyFiltersAndRender(); renderApronBoard(); });
       document.getElementById(id).addEventListener('change', () => { applyFiltersAndRender(); renderApronBoard(); });
+    });
+
+    // 다른 탭에서 돌아왔을 때 최신 상태로 즉시 폴링 재개
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) manualRefresh(false);
     });
 
     fetchRadarData(false);
