@@ -497,6 +497,17 @@
     </div>
 
     <div id="detail-collapsible">
+      <div class="detail-grid" style="margin-bottom:7px; background:#0f172a; border:1px solid #1e293b;">
+        <div>
+          <span class="muted" style="display:block; font-size:11px;">출발 예정 / 변경 (STD)</span>
+          <strong id="d-dep-time" style="font-size:13.5px; font-family:monospace; font-variant-numeric:tabular-nums;">-</strong>
+        </div>
+        <div>
+          <span class="muted" style="display:block; font-size:11px;">도착 예정 / 변경 (STA)</span>
+          <strong id="d-arr-time" style="font-size:13.5px; font-family:monospace; font-variant-numeric:tabular-nums;">-</strong>
+        </div>
+      </div>
+
       <div class="detail-grid">
         <div><span class="muted" style="display:block; font-size:11px;">주기장 (Spot)</span><strong id="d-stand" style="color:#34d399; font-size:14px;">-</strong></div>
         <div><span class="muted" style="display:block; font-size:11px;">터미널 / 게이트</span><strong id="d-gate" style="color:#fcd34d; font-size:14px;">-</strong></div>
@@ -509,7 +520,6 @@
       <div>
         <div class="kv-row"><span class="muted">운항 현황</span><strong id="d-status">-</strong></div>
         <div id="d-extra-row" class="kv-row hidden"><span class="muted">카운터 / 수하물</span><span id="d-extra" style="color:#bae6fd;">-</span></div>
-        <div class="kv-row"><span class="muted">예정 / 변경시각</span><span id="d-time" style="font-family:monospace;">-</span></div>
         <div class="kv-row"><span class="muted">고도 (Baro)</span><span id="d-alt" style="font-family:monospace;">-</span></div>
         <div class="kv-row"><span class="muted">대지속도 (GS)</span><span id="d-gs" style="font-family:monospace;">-</span></div>
         <div class="kv-row"><span class="muted">기수 (Track)</span><span id="d-track" style="font-family:monospace;">-</span></div>
@@ -2182,6 +2192,29 @@
       document.getElementById('d-gate').textContent = ac.gate || '-';
       document.getElementById('d-status').textContent = ac.status || '-';
 
+      let fallbackDep = ac.depTime;
+      let fallbackArr = ac.arrTime;
+      if ((!fallbackDep || fallbackDep === '-') && (!fallbackArr || fallbackArr === '-') && ac.schedTime && !ac.schedTime.includes('출발') && !ac.schedTime.includes('도착')) {
+        if (KR_SET.has(ac.dest) && !KR_SET.has(ac.origin)) fallbackArr = ac.schedTime;
+        else fallbackDep = ac.schedTime;
+      }
+
+      const fmtScheduleHtml = (std, est, mergedTxt, accentColor) => {
+        if (std && est && std !== est) {
+          return `<span style="color:#94a3b8;">${escapeHtml(std)}</span> <span style="color:${accentColor};">→ ${escapeHtml(est)}</span>`;
+        }
+        const single = std || est || (mergedTxt && mergedTxt !== '-' ? mergedTxt : '');
+        if (!single) return '<span style="color:#64748b;">-</span>';
+        if (single.includes('→')) {
+          const parts = single.split('→').map((s) => s.trim());
+          return `<span style="color:#94a3b8;">${escapeHtml(parts[0])}</span> <span style="color:${accentColor};">→ ${escapeHtml(parts[1])}</span>`;
+        }
+        return `<span style="color:${accentColor};">${escapeHtml(single)}</span>`;
+      };
+
+      document.getElementById('d-dep-time').innerHTML = fmtScheduleHtml(ac.depStd, ac.depEtd, fallbackDep, '#fbbf24');
+      document.getElementById('d-arr-time').innerHTML = fmtScheduleHtml(ac.arrSta, ac.arrEta, fallbackArr, '#38bdf8');
+
       const extraRow = document.getElementById('d-extra-row');
       if (ac.extraInfo) {
         extraRow.classList.remove('hidden');
@@ -2190,7 +2223,6 @@
         extraRow.classList.add('hidden');
       }
 
-      document.getElementById('d-time').textContent = ac.schedTime || '-';
       document.getElementById('d-alt').textContent = ac.isGround
         ? (ac.isVirtualStand ? 'GATE (주기장 대기)' : (ac.isHeldGround ? 'GROUND (지상 체류유지)' : 'GROUND (지상/활주로)'))
         : `${ac.alt != null ? ac.alt.toLocaleString() : '-'} ft`;
@@ -2350,6 +2382,9 @@
           ? `<span style="color:#fbbf24; font-weight:800;">출발</span>`
           : `<span style="color:#38bdf8; font-weight:800;">도착</span>`;
         const cityHint = it.io === 'DEP' ? (it.destName || '') : (it.originName || '');
+        const timeLabel = (it.stdTime && it.estTime && it.stdTime !== it.estTime)
+          ? `${it.stdTime}→${it.estTime}`
+          : (it.stdTime || it.time || '-');
 
         return `
           <div class="apron-row" onclick="${clickFn}">
@@ -2361,7 +2396,7 @@
                 ${cityHint ? `<span style="font-size:11.5px; color:#67e8f9;">(${escapeHtml(cityHint)})</span>` : ''}
               </div>
               <div style="font-size:12px; color:#94a3b8; margin-top:4px;">
-                ${escapeHtml(it.origin)} → ${escapeHtml(it.dest)} · ${escapeHtml(it.time || '-')} · ${escapeHtml(it.status)}
+                ${escapeHtml(it.origin)} → ${escapeHtml(it.dest)} · ${escapeHtml(timeLabel)} · ${escapeHtml(it.status)}
               </div>
             </div>
             <div style="text-align:right; flex-shrink:0;">
